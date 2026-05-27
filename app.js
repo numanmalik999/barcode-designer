@@ -471,6 +471,32 @@ document.addEventListener("DOMContentLoaded", () => {
             if (file) handleCSVFile(file);
         });
 
+        // Sidebar Data & CSV Operations
+        const sidebarSeqBtn = document.getElementById("sidebar-btn-open-sequence");
+        if (sidebarSeqBtn) {
+            sidebarSeqBtn.addEventListener("click", () => {
+                renderSequenceModalFields();
+                elements.sequenceModal.classList.add("active");
+            });
+        }
+
+        const sidebarImportBtn = document.getElementById("sidebar-btn-csv-import");
+        if (sidebarImportBtn) {
+            sidebarImportBtn.addEventListener("click", () => {
+                elements.csvFileInput.click();
+            });
+        }
+
+        const sidebarExportBtn = document.getElementById("sidebar-btn-csv-export");
+        if (sidebarExportBtn) {
+            sidebarExportBtn.addEventListener("click", exportToCSV);
+        }
+
+        const batchExportBtn = document.getElementById("btn-csv-export");
+        if (batchExportBtn) {
+            batchExportBtn.addEventListener("click", exportToCSV);
+        }
+
         // Drag and drop CSV handlers
         window.addEventListener("dragenter", (e) => {
             if (state.workspaceMode === "batch" && elements.bottomPanel.contains(e.target) && !elements.bottomPanel.classList.contains("collapsed")) {
@@ -1524,6 +1550,11 @@ document.addEventListener("DOMContentLoaded", () => {
         
         if (newItems.length > 0) {
             selectBatchItem(newItems[0].id);
+            
+            // Auto switch to batch mode if in single mode
+            if (state.workspaceMode === "single") {
+                elements.btnModeBatch.click();
+            }
         }
     }
 
@@ -1578,6 +1609,11 @@ document.addEventListener("DOMContentLoaded", () => {
             updateBatchTable();
             selectBatchItem(importedRows[0].id);
             alert(`Successfully loaded ${importedRows.length} items from CSV.`);
+            
+            // Auto switch to batch mode if in single mode
+            if (state.workspaceMode === "single") {
+                elements.btnModeBatch.click();
+            }
         } else {
             alert("No valid barcode data found. Make sure the first CSV column contains barcode values.");
         }
@@ -1590,6 +1626,59 @@ document.addEventListener("DOMContentLoaded", () => {
             clean = clean.slice(1, -1);
         }
         return clean.replace(/""/g, '"');
+    }
+
+    function exportToCSV() {
+        let csvContent = "";
+        
+        // 1. Get headers
+        const headers = ["Barcode Data"];
+        const activeFields = state.textFields.filter(f => f.enabled);
+        activeFields.forEach(f => {
+            headers.push(f.name);
+        });
+        csvContent += headers.map(h => `"${h.replace(/"/g, '""')}"`).join(",") + "\r\n";
+        
+        // 2. Get rows
+        if (state.workspaceMode === "batch") {
+            if (state.batchItems.length === 0) {
+                alert("No items in batch to export.");
+                return;
+            }
+            state.batchItems.forEach(item => {
+                const row = [item.barcode];
+                activeFields.forEach(field => {
+                    const value = (item.overrides && item.overrides[field.id] !== undefined)
+                        ? item.overrides[field.id]
+                        : field.content;
+                    row.push(value);
+                });
+                csvContent += row.map(v => `"${(v || "").toString().replace(/"/g, '""')}"`).join(",") + "\r\n";
+            });
+        } else {
+            // Single Mode: export current active barcode
+            const row = [state.barcodeValue];
+            activeFields.forEach(field => {
+                row.push(field.content);
+            });
+            csvContent += row.map(v => `"${(v || "").toString().replace(/"/g, '""')}"`).join(",") + "\r\n";
+        }
+        
+        // 3. Trigger download
+        const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.setAttribute("href", url);
+        
+        const fileName = state.workspaceMode === "batch" 
+            ? `barcodeforge-batch-${Date.now()}.csv` 
+            : `barcodeforge-single-${state.barcodeValue || "label"}.csv`;
+            
+        link.setAttribute("download", fileName);
+        link.style.visibility = "hidden";
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
     }
 
     // ==========================================================================

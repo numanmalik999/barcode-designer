@@ -243,13 +243,19 @@
                             </div>
                         </div>
                         <div class="form-row">
-                            <div class="form-field" id="barcode-text-size-field">
-                                <label for="barcode-text-size">Value Font Size (px)</label>
-                                <input type="number" id="barcode-text-size" min="8" max="36" value="14">
+                            <div class="form-field">
+                                <label for="barcode-offset-x">Horizontal Offset (Shift %)</label>
+                                <input type="number" id="barcode-offset-x" min="0" max="100" value="10" placeholder="e.g. 10 or 50">
                             </div>
                             <div class="form-field" id="barcode-offset-field">
-                                <label for="barcode-offset-y">Vertical Offset (Shift px)</label>
-                                <input type="number" id="barcode-offset-y" value="0" placeholder="e.g. -5 or 10">
+                                <label for="barcode-offset-y">Vertical Offset (Shift %)</label>
+                                <input type="number" id="barcode-offset-y" min="0" max="100" value="28" placeholder="e.g. 20 or 50">
+                            </div>
+                        </div>
+                        <div class="form-row" id="barcode-text-size-row">
+                            <div class="form-field" id="barcode-text-size-field" style="grid-column: span 2;">
+                                <label for="barcode-text-size">Value Font Size (px)</label>
+                                <input type="number" id="barcode-text-size" min="8" max="36" value="14">
                             </div>
                         </div>
                         <div class="form-row">

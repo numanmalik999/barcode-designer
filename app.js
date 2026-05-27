@@ -229,11 +229,13 @@ document.addEventListener("DOMContentLoaded", () => {
         barcodeColorHex: document.getElementById("barcode-color-hex"),
         barcodeBg: document.getElementById("barcode-bg"),
         barcodeBgHex: document.getElementById("barcode-bg-hex"),
+        barcodeOffsetX: document.getElementById("barcode-offset-x"),
         barcodeOffsetY: document.getElementById("barcode-offset-y"),
         
         // Adaptive parameter element DOMs
         barcodeParamsHeader: document.getElementById("barcode-params-header"),
         barcodeDimensionsRow: document.getElementById("barcode-dimensions-row"),
+        barcodeTextSizeRow: document.getElementById("barcode-text-size-row"),
         barcodeTextSizeField: document.getElementById("barcode-text-size-field"),
         barcodeColorLabel: document.getElementById("barcode-color-label"),
         barcodeBgLabel: document.getElementById("barcode-bg-label"),
@@ -485,6 +487,16 @@ document.addEventListener("DOMContentLoaded", () => {
                     
                     if (category === "qrcode") {
                         state.symbology = elements.qrcodeSymbology.value;
+                        
+                        // Disable headers/footers by default for QR Code
+                        state.textFields.forEach(f => f.enabled = false);
+                        renderTextFieldsSidebar();
+                        
+                        // Set QR Code center position by default (50%, 50%)
+                        state.barcodeX = 50;
+                        state.barcodeY = 50;
+                        syncInputsFromState();
+                        
                         updateSymbologyInputsVisibility(state.symbology);
                         if (state.symbology === "QR_WIFI" || state.symbology === "QR_SMS" || state.symbology === "QR_EMAIL") {
                             handleQrSubformChange();
@@ -493,6 +505,16 @@ document.addEventListener("DOMContentLoaded", () => {
                         }
                     } else {
                         state.symbology = elements.barcodeSymbology.value;
+                        
+                        // Enable headers/footers by default for Barcode
+                        state.textFields.forEach(f => f.enabled = true);
+                        renderTextFieldsSidebar();
+                        
+                        // Restore Barcode default offset positions
+                        state.barcodeX = 10;
+                        state.barcodeY = 28;
+                        syncInputsFromState();
+                        
                         updateSymbologyInputsVisibility(state.symbology);
                         renderActivePreview();
                     }
@@ -537,6 +559,9 @@ document.addEventListener("DOMContentLoaded", () => {
         
         bindInputHexColor(elements.barcodeColor, elements.barcodeColorHex, 'barcodeColor', renderActivePreview);
         bindInputHexColor(elements.barcodeBg, elements.barcodeBgHex, 'barcodeBg', renderActivePreview);
+        if (elements.barcodeOffsetX) {
+            bindInput(elements.barcodeOffsetX, 'barcodeX', 'number', renderActivePreview);
+        }
         bindInput(elements.barcodeOffsetY, 'barcodeY', 'number', renderActivePreview);
 
         // Bind QR subforms custom fields for real-time assembly
@@ -910,6 +935,9 @@ document.addEventListener("DOMContentLoaded", () => {
                     activeDragElement.style.left = `${state.barcodeX}%`;
                     activeDragElement.style.top = `${state.barcodeY}%`;
                     
+                    if (elements.barcodeOffsetX) {
+                        elements.barcodeOffsetX.value = Math.round(state.barcodeX);
+                    }
                     if (elements.barcodeOffsetY) {
                         elements.barcodeOffsetY.value = Math.round(state.barcodeY);
                     }
@@ -1293,9 +1321,11 @@ document.addEventListener("DOMContentLoaded", () => {
             if (isQR) {
                 bContainer.style.width = `${state.qrSize}px`;
                 bContainer.style.height = `${state.qrSize}px`;
+                bContainer.style.transform = "translate(-50%, -50%)";
             } else {
                 bContainer.style.width = `${state.barcodeWidth}%`;
                 bContainer.style.height = `${state.barHeight}px`;
+                bContainer.style.transform = "none";
             }
 
             // Clear any old resize handle
@@ -2263,9 +2293,11 @@ document.addEventListener("DOMContentLoaded", () => {
         if (isQR) {
             bWrap.style.width = `${state.qrSize}px`;
             bWrap.style.height = `${state.qrSize}px`;
+            bWrap.style.transform = "translate(-50%, -50%)";
         } else {
             bWrap.style.width = `${state.barcodeWidth}%`;
             bWrap.style.height = `${state.barHeight}px`;
+            bWrap.style.transform = "none";
         }
         
         if (isQR) {
@@ -2334,7 +2366,11 @@ document.addEventListener("DOMContentLoaded", () => {
         if (elements.qrcodeDimensionsRow) {
             elements.qrcodeDimensionsRow.classList.toggle("hidden", !isQR);
         }
-        elements.barcodeTextSizeField.classList.toggle("hidden", isQR);
+        if (elements.barcodeTextSizeRow) {
+            elements.barcodeTextSizeRow.classList.toggle("hidden", isQR);
+        } else {
+            elements.barcodeTextSizeField.classList.toggle("hidden", isQR);
+        }
         
         if (isQR) {
             // Update labels for QR Code mode
@@ -2390,6 +2426,9 @@ document.addEventListener("DOMContentLoaded", () => {
         elements.barcodeColorHex.textContent = state.barcodeColor;
         elements.barcodeBg.value = state.barcodeBg;
         elements.barcodeBgHex.textContent = state.barcodeBg;
+        if (elements.barcodeOffsetX) {
+            elements.barcodeOffsetX.value = state.barcodeX;
+        }
         elements.barcodeOffsetY.value = state.barcodeY;
 
         elements.labelUnit.value = state.unit;

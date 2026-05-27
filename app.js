@@ -205,6 +205,28 @@ document.addEventListener("DOMContentLoaded", () => {
                     footer: "* PRE-RELEASE VERSION *"
                 }
             }
+        ],
+
+        // Dynamic Links Registry & Analytics dataset
+        dynamicLinks: [
+            {
+                code: "SF-1001",
+                dest: "https://mybusiness.com/promo",
+                scans: 124,
+                history: [12, 18, 8, 34, 15, 22, 15] // Mon - Sun/Today scans
+            },
+            {
+                code: "SF-1002",
+                dest: "https://mybusiness.com/menu",
+                scans: 89,
+                history: [5, 12, 15, 20, 10, 17, 10]
+            },
+            {
+                code: "SF-1003",
+                dest: "https://mybusiness.com/feedback",
+                scans: 35,
+                history: [2, 5, 4, 12, 3, 5, 4]
+            }
         ]
     };
 
@@ -340,7 +362,33 @@ document.addEventListener("DOMContentLoaded", () => {
         seqDynamicFields: document.getElementById("sequence-dynamic-fields-inputs"),
         
         // Hidden printing output grid
-        printOutputContainer: document.getElementById("print-output-container")
+        printOutputContainer: document.getElementById("print-output-container"),
+
+        // Dynamic QR and Analytics Hub Elements
+        tabBtnAnalytics: document.getElementById("tab-btn-analytics"),
+        tabAnalytics: document.getElementById("tab-analytics"),
+        qrSubformDynamic: document.getElementById("qr-subform-dynamic"),
+        qrDynamicTarget: document.getElementById("qr-dynamic-target"),
+        btnTriggerSimulator: document.getElementById("btn-trigger-simulator"),
+        simulatorModal: document.getElementById("simulator-modal"),
+        btnCloseSimulator: document.getElementById("btn-close-simulator"),
+        mockScanTrigger: document.getElementById("mock-scan-trigger"),
+        phoneAppCamera: document.getElementById("phone-app-camera"),
+        phoneAppBrowser: document.getElementById("phone-app-browser"),
+        phoneBrowserUrl: document.getElementById("phone-browser-url"),
+        browserLoader: document.getElementById("browser-loader"),
+        browserPageBody: document.getElementById("browser-page-body"),
+        browserDestTitle: document.getElementById("browser-dest-title"),
+        browserDestDomain: document.getElementById("browser-dest-domain"),
+        phoneDetailOrigin: document.getElementById("phone-detail-origin"),
+        phoneDetailDest: document.getElementById("phone-detail-dest"),
+        phoneDetailTime: document.getElementById("phone-detail-time"),
+        browserVisitBtn: document.getElementById("browser-visit-btn"),
+        phoneResetBtn: document.getElementById("phone-reset-btn"),
+        metricTotalScans: document.getElementById("metric-total-scans"),
+        metricActiveLinks: document.getElementById("metric-active-links"),
+        dynamicLinksList: document.getElementById("dynamic-links-list"),
+        chartBarToday: document.getElementById("chart-bar-today")
     };
 
     // ==========================================================================
@@ -348,6 +396,14 @@ document.addEventListener("DOMContentLoaded", () => {
     // ==========================================================================
 
     function init() {
+        // Load dynamic links from localStorage or set defaults
+        const savedLinks = localStorage.getItem("scanforge_dynamic_links");
+        if (savedLinks) {
+            state.dynamicLinks = JSON.parse(savedLinks);
+        } else {
+            localStorage.setItem("scanforge_dynamic_links", JSON.stringify(state.dynamicLinks));
+        }
+
         // Detect user system theme preference
         const systemPrefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
         const initialTheme = systemPrefersDark ? "dark" : "light";
@@ -360,6 +416,7 @@ document.addEventListener("DOMContentLoaded", () => {
         renderTextFieldsSidebar();
         renderActivePreview();
         updateBatchTable();
+        renderAnalyticsTab();
         
         // Select first item
         if (state.batchItems.length > 0) {
@@ -532,7 +589,7 @@ document.addEventListener("DOMContentLoaded", () => {
         
         bindInput(elements.barcodeSymbology, 'symbology', 'string', (val) => {
             updateSymbologyInputsVisibility(val);
-            if (val === "QR_WIFI" || val === "QR_SMS" || val === "QR_EMAIL") {
+            if (val === "QR_WIFI" || val === "QR_SMS" || val === "QR_EMAIL" || val === "QR_DYNAMIC") {
                 handleQrSubformChange();
             } else {
                 renderActivePreview();
@@ -542,7 +599,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (elements.qrcodeSymbology) {
             bindInput(elements.qrcodeSymbology, 'symbology', 'string', (val) => {
                 updateSymbologyInputsVisibility(val);
-                if (val === "QR_WIFI" || val === "QR_SMS" || val === "QR_EMAIL") {
+                if (val === "QR_WIFI" || val === "QR_SMS" || val === "QR_EMAIL" || val === "QR_DYNAMIC") {
                     handleQrSubformChange();
                 } else {
                     renderActivePreview();
@@ -569,7 +626,28 @@ document.addEventListener("DOMContentLoaded", () => {
             const symbology = state.symbology;
             let rawValue = state.barcodeValue;
             
-            if (symbology === "QR_WIFI") {
+            if (symbology === "QR_DYNAMIC") {
+                const itemCodeId = 1000 + (state.selectedItemId || 1);
+                const code = `SF-${itemCodeId}`;
+                
+                // Ensure dynamicLink exists in registry
+                let linkItem = state.dynamicLinks.find(l => l.code === code);
+                if (!linkItem) {
+                    linkItem = {
+                        code: code,
+                        dest: "https://mybusiness.com/promo",
+                        scans: 0,
+                        history: [0, 0, 0, 0, 0, 0, 0]
+                    };
+                    state.dynamicLinks.push(linkItem);
+                    localStorage.setItem("scanforge_dynamic_links", JSON.stringify(state.dynamicLinks));
+                }
+                
+                if (elements.qrDynamicTarget) {
+                    elements.qrDynamicTarget.value = linkItem.dest;
+                }
+                rawValue = `https://scanforge.io/r/${code.toLowerCase()}`;
+            } else if (symbology === "QR_WIFI") {
                 const ssid = elements.qrWifiSsid.value.trim();
                 const pass = elements.qrWifiPass.value;
                 const sec = elements.qrWifiSec.value;
@@ -805,6 +883,50 @@ document.addEventListener("DOMContentLoaded", () => {
         elements.btnPrintBatch.addEventListener("click", () => {
             prepareAndPrintBatch(); // prints checked spreadsheet labels
         });
+
+        // Dynamic QR Target Input listener
+        if (elements.qrDynamicTarget) {
+            elements.qrDynamicTarget.addEventListener("input", () => {
+                const itemCodeId = 1000 + (state.selectedItemId || 1);
+                const code = `SF-${itemCodeId}`;
+                let linkItem = state.dynamicLinks.find(l => l.code === code);
+                if (linkItem) {
+                    linkItem.dest = elements.qrDynamicTarget.value.trim();
+                    localStorage.setItem("scanforge_dynamic_links", JSON.stringify(state.dynamicLinks));
+                    renderAnalyticsTab();
+                }
+            });
+        }
+
+        // Simulator UI triggers
+        if (elements.btnTriggerSimulator) {
+            elements.btnTriggerSimulator.addEventListener("click", () => {
+                elements.simulatorModal.style.display = "flex";
+                resetSimulatorPhone();
+                
+                // Automatically run visual camera scan mockup
+                setTimeout(runSimulatedScanSequence, 1500);
+            });
+        }
+
+        if (elements.btnCloseSimulator) {
+            elements.btnCloseSimulator.addEventListener("click", () => {
+                elements.simulatorModal.style.display = "none";
+            });
+        }
+
+        if (elements.mockScanTrigger) {
+            elements.mockScanTrigger.addEventListener("click", () => {
+                runSimulatedScanSequence();
+            });
+        }
+
+        if (elements.phoneResetBtn) {
+            elements.phoneResetBtn.addEventListener("click", () => {
+                resetSimulatorPhone();
+                setTimeout(runSimulatedScanSequence, 1500);
+            });
+        }
     }
 
     // ==========================================================================
@@ -2360,6 +2482,7 @@ document.addEventListener("DOMContentLoaded", () => {
         elements.qrSubformWifi.classList.add("hidden");
         elements.qrSubformSms.classList.add("hidden");
         elements.qrSubformEmail.classList.add("hidden");
+        if (elements.qrSubformDynamic) elements.qrSubformDynamic.classList.add("hidden");
         
         // Toggle drawing style inputs based on category
         elements.barcodeDimensionsRow.classList.toggle("hidden", isQR);
@@ -2388,7 +2511,9 @@ document.addEventListener("DOMContentLoaded", () => {
             } else {
                 elements.barcodeValueGroup.classList.add("hidden");
                 
-                if (symbology === "QR_WIFI") {
+                if (symbology === "QR_DYNAMIC") {
+                    if (elements.qrSubformDynamic) elements.qrSubformDynamic.classList.remove("hidden");
+                } else if (symbology === "QR_WIFI") {
                     elements.qrSubformWifi.classList.remove("hidden");
                 } else if (symbology === "QR_SMS") {
                     elements.qrSubformSms.classList.remove("hidden");
@@ -2587,6 +2712,187 @@ document.addEventListener("DOMContentLoaded", () => {
         elements.gridGapY.value = state.gridGapY;
         elements.gridMarginTop.value = state.gridMarginTop;
         elements.gridMarginLeft.value = state.gridMarginLeft;
+    }
+
+    function renderAnalyticsTab() {
+        if (!elements.dynamicLinksList) return;
+        
+        // Calculate global stats
+        const totalScans = state.dynamicLinks.reduce((sum, lnk) => sum + lnk.scans, 0);
+        const activeLinks = state.dynamicLinks.length;
+        
+        elements.metricTotalScans.textContent = totalScans;
+        elements.metricActiveLinks.textContent = activeLinks;
+        
+        // Calculate aggregated weekly traffic for the chart
+        const weeklyScans = [0, 0, 0, 0, 0, 0, 0];
+        state.dynamicLinks.forEach(lnk => {
+            for (let i = 0; i < 7; i++) {
+                weeklyScans[i] += lnk.history[i] || 0;
+            }
+        });
+        
+        // Update chart bars heights in UI
+        const maxScans = Math.max(...weeklyScans, 10);
+        const bars = document.querySelectorAll(".analytics-chart-container .chart-bar");
+        bars.forEach((bar, idx) => {
+            const scansVal = weeklyScans[idx];
+            const pct = Math.max(10, Math.min(100, (scansVal / maxScans) * 100));
+            bar.style.height = `${pct}%`;
+            bar.setAttribute("data-scans", scansVal);
+        });
+        
+        // Render Registry List in Sidebar
+        elements.dynamicLinksList.innerHTML = "";
+        state.dynamicLinks.forEach(lnk => {
+            const card = document.createElement("div");
+            card.className = "registry-link-card";
+            card.innerHTML = `
+                <div class="registry-link-header">
+                    <span class="registry-link-code">${lnk.code}</span>
+                    <span class="registry-link-scans">📊 <strong>${lnk.scans}</strong> scans</span>
+                </div>
+                <div style="font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 4px; word-break: break-all;">
+                    Redirect URL: <span class="font-mono" style="color: var(--accent-color);">scanforge.io/r/${lnk.code.toLowerCase()}</span>
+                </div>
+                <div class="form-field" style="margin-bottom: 0;">
+                    <label style="font-size: 0.7rem;">Destination Target URL</label>
+                    <div class="registry-link-dest">
+                        <input type="text" class="link-target-input" data-code="${lnk.code}" value="${lnk.dest}" style="flex: 1;">
+                        <button class="btn btn-secondary btn-save-dest" data-code="${lnk.code}" style="padding: 0 10px;">Update</button>
+                    </div>
+                </div>
+            `;
+            
+            // Bind inline destination updates
+            card.querySelector(".btn-save-dest").addEventListener("click", () => {
+                const input = card.querySelector(".link-target-input");
+                const newDest = input.value.trim();
+                if (newDest) {
+                    lnk.dest = newDest;
+                    localStorage.setItem("scanforge_dynamic_links", JSON.stringify(state.dynamicLinks));
+                    
+                    // If this matches the currently active visual QR target URL, update it!
+                    const itemCodeId = 1000 + (state.selectedItemId || 1);
+                    const code = `SF-${itemCodeId}`;
+                    if (code === lnk.code) {
+                        elements.qrDynamicTarget.value = newDest;
+                    }
+                    
+                    renderAnalyticsTab();
+                    alert(`Destination for redirect link ${lnk.code} updated to ${newDest} successfully!`);
+                }
+            });
+            
+            elements.dynamicLinksList.appendChild(card);
+        });
+    }
+
+    // Smartphone Scan Simulator Actions
+    function resetSimulatorPhone() {
+        // Clear timeout handles if any
+        clearTimeout(state.simScanTimeout);
+        clearTimeout(state.simRedirectTimeout);
+        
+        // Show camera viewfinder app, hide browser app
+        elements.phoneAppCamera.classList.add("active");
+        elements.phoneAppBrowser.classList.remove("active");
+        
+        // Hide browser pages, show redirecting loader spinner
+        elements.browserLoader.classList.remove("hidden");
+        elements.browserPageBody.classList.add("hidden");
+        
+        // Reset time in status bar to current clock time
+        const now = new Date();
+        const hrs = now.getHours().toString().padStart(2, '0');
+        const mins = now.getMinutes().toString().padStart(2, '0');
+        const clockEl = document.getElementById("simulator-phone-time");
+        if (clockEl) clockEl.textContent = `${hrs}:${mins}`;
+    }
+
+    function runSimulatedScanSequence() {
+        // Clear any prior scan timers
+        clearTimeout(state.simScanTimeout);
+        
+        // play synthesized barcode beep sound!
+        playScanBeep();
+        
+        // Transition to Browser app screen
+        elements.phoneAppCamera.classList.remove("active");
+        elements.phoneAppBrowser.classList.add("active");
+        
+        // Figure out active dynamic link info
+        const itemCodeId = 1000 + (state.selectedItemId || 1);
+        const code = `SF-${itemCodeId}`;
+        let linkItem = state.dynamicLinks.find(l => l.code === code);
+        
+        if (!linkItem) {
+            // Create default link item if none exists
+            linkItem = {
+                code: code,
+                dest: "https://mybusiness.com/promo",
+                scans: 0,
+                history: [0, 0, 0, 0, 0, 0, 0]
+            };
+            state.dynamicLinks.push(linkItem);
+        }
+        
+        // Display redirecting url in search bar
+        elements.phoneBrowserUrl.textContent = `scanforge.io/r/${code.toLowerCase()}`;
+        
+        // Simulate Redirect latency, then update stats and load target website
+        state.simRedirectTimeout = setTimeout(() => {
+            // Increment scans database!
+            linkItem.scans++;
+            linkItem.history[6]++; // increment today's scan spike!
+            
+            // Save state
+            localStorage.setItem("scanforge_dynamic_links", JSON.stringify(state.dynamicLinks));
+            
+            // Re-render Analytics
+            renderAnalyticsTab();
+            
+            // Parse target domain name for premium display header
+            let targetDomain = "mybusiness.com";
+            try {
+                targetDomain = new URL(linkItem.dest).hostname;
+            } catch (err) {
+                targetDomain = linkItem.dest.replace("https://", "").replace("http://", "").split("/")[0];
+            }
+            
+            // Populate Web Browser markup data
+            elements.browserDestDomain.textContent = targetDomain;
+            elements.phoneDetailOrigin.textContent = code;
+            elements.phoneDetailDest.textContent = linkItem.dest;
+            elements.browserVisitBtn.href = linkItem.dest;
+            
+            // Hide spinner loader, show loaded mock page
+            elements.browserLoader.classList.add("hidden");
+            elements.browserPageBody.classList.remove("hidden");
+        }, 1200);
+    }
+
+    // Synthesize physical scanner BEEP oscillator tone
+    function playScanBeep() {
+        try {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            const audioCtx = new AudioContextClass();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(1400, audioCtx.currentTime); // High pitch scanner tone
+            gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.12);
+            
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.12);
+        } catch (e) {
+            console.log("Scan Audio beep synthesis failed", e);
+        }
     }
 
     // Start App

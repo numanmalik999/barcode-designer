@@ -4,6 +4,22 @@
 
 document.addEventListener("DOMContentLoaded", () => {
     
+    /* ==========================================================================
+       GOOGLE CLOUD FIRESTORE / FIREBASE PRODUCTION CONFIGURATION
+       To connect ScanForge to a live database in production:
+       1. Create a Firebase project in the Google Firebase Console (console.firebase.google.com)
+       2. Enable Firestore Database and Google Authentication under "Build"
+       3. Register a Web App, and copy-paste your Config credentials below!
+       ========================================================================== */
+    const firebaseConfig = {
+        apiKey: "",           // <-- Copy/Paste your Firebase Web API Key here
+        authDomain: "",       // <-- e.g., "scanforge-designer.firebaseapp.com"
+        projectId: "",        // <-- e.g., "scanforge-designer"
+        storageBucket: "",
+        messagingSenderId: "",
+        appId: ""
+    };
+    
     // QRCode Offline Fallback
     if (typeof window.QRCode === "undefined") {
         console.warn("ScanForge: QRCode library not loaded. Setting up offline fallback.");
@@ -227,7 +243,11 @@ document.addEventListener("DOMContentLoaded", () => {
                 scans: 35,
                 history: [2, 5, 4, 12, 3, 5, 4]
             }
-        ]
+        ],
+
+        // User authentication state
+        isAuthenticated: false,
+        userProfile: null
     };
 
     // DOM Elements
@@ -388,7 +408,32 @@ document.addEventListener("DOMContentLoaded", () => {
         metricTotalScans: document.getElementById("metric-total-scans"),
         metricActiveLinks: document.getElementById("metric-active-links"),
         dynamicLinksList: document.getElementById("dynamic-links-list"),
-        chartBarToday: document.getElementById("chart-bar-today")
+        chartBarToday: document.getElementById("chart-bar-today"),
+
+        // Google Auth and Lock Overlay UI Elements
+        btnHeaderLogin: document.getElementById("btn-header-login"),
+        headerUserProfile: document.getElementById("header-user-profile"),
+        headerUserAvatar: document.getElementById("header-user-avatar"),
+        headerUserName: document.getElementById("header-user-name"),
+        headerProfileDropdown: document.getElementById("header-profile-dropdown"),
+        btnHeaderLogout: document.getElementById("btn-header-logout"),
+        dropdownUserName: document.getElementById("dropdown-user-name"),
+        dropdownUserEmail: document.getElementById("dropdown-user-email"),
+        googleAuthModal: document.getElementById("google-auth-modal"),
+        googleAuthLoader: document.getElementById("google-auth-loader"),
+        googleAuthAccountsView: document.getElementById("google-auth-accounts-view"),
+        btnCloseGoogleAuth: document.getElementById("btn-close-google-auth"),
+        btnCustomGoogleAccount: document.getElementById("btn-custom-google-account"),
+        googleAuthCustomFields: document.getElementById("google-auth-custom-fields"),
+        inputCustomEmail: document.getElementById("input-custom-email"),
+        inputCustomName: document.getElementById("input-custom-name"),
+        btnBackAccounts: document.getElementById("btn-back-accounts"),
+        btnCustomLoginConfirm: document.getElementById("btn-custom-login-confirm"),
+        qrDynamicLockOverlay: document.getElementById("qr-dynamic-lock-overlay"),
+        qrDynamicFieldsAuth: document.getElementById("qr-dynamic-fields-auth"),
+        analyticsLockOverlay: document.getElementById("analytics-lock-overlay"),
+        analyticsContentAuth: document.getElementById("analytics-content-auth"),
+        dbStatusText: document.getElementById("db-status-text")
     };
 
     // ==========================================================================
@@ -404,6 +449,43 @@ document.addEventListener("DOMContentLoaded", () => {
             localStorage.setItem("scanforge_dynamic_links", JSON.stringify(state.dynamicLinks));
         }
 
+        // Load authenticated user session
+        const savedProfile = localStorage.getItem("scanforge_user_session");
+        if (savedProfile) {
+            state.isAuthenticated = true;
+            state.userProfile = JSON.parse(savedProfile);
+        } else {
+            state.isAuthenticated = false;
+            state.userProfile = null;
+        }
+
+        // Initialize Firebase / Firestore if config keys are supplied
+        const hasRealFirebase = firebaseConfig.apiKey && firebaseConfig.apiKey !== "";
+        state.firebaseConfigured = hasRealFirebase;
+        
+        if (hasRealFirebase && typeof firebase !== "undefined") {
+            try {
+                firebase.initializeApp(firebaseConfig);
+                const db = firebase.firestore();
+                console.log("ScanForge: Connected to Live Google Cloud Firestore database successfully.");
+                
+                // Real-time listener for Firestore dynamic links
+                db.collection("dynamic_links").onSnapshot((snapshot) => {
+                    const links = [];
+                    snapshot.forEach((doc) => {
+                        links.push(doc.data());
+                    });
+                    if (links.length > 0) {
+                        state.dynamicLinks = links;
+                        renderAnalyticsTab();
+                    }
+                });
+            } catch (err) {
+                console.warn("ScanForge: Firebase live database synchronization failed. Falling back to local sandbox.", err);
+                state.firebaseConfigured = false;
+            }
+        }
+
         // Detect user system theme preference
         const systemPrefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
         const initialTheme = systemPrefersDark ? "dark" : "light";
@@ -416,7 +498,7 @@ document.addEventListener("DOMContentLoaded", () => {
         renderTextFieldsSidebar();
         renderActivePreview();
         updateBatchTable();
-        renderAnalyticsTab();
+        syncAuthUI();
         
         // Select first item
         if (state.batchItems.length > 0) {
@@ -925,6 +1007,97 @@ document.addEventListener("DOMContentLoaded", () => {
             elements.phoneResetBtn.addEventListener("click", () => {
                 resetSimulatorPhone();
                 setTimeout(runSimulatedScanSequence, 1500);
+            });
+        }
+
+        // --- Google Authentication Listeners ---
+        
+        // Header Sign-In trigger
+        if (elements.btnHeaderLogin) {
+            elements.btnHeaderLogin.addEventListener("click", triggerGoogleLogin);
+        }
+
+        // Clicks inside Lock overlay panels
+        document.querySelectorAll(".btn-google-login-action").forEach(btn => {
+            btn.addEventListener("click", triggerGoogleLogin);
+        });
+
+        // Close auth popup modal
+        if (elements.btnCloseGoogleAuth) {
+            elements.btnCloseGoogleAuth.addEventListener("click", () => {
+                elements.googleAuthModal.style.display = "none";
+            });
+        }
+
+        // Toggle user initials profile dropdown
+        if (elements.headerUserProfile) {
+            elements.headerUserProfile.addEventListener("click", (e) => {
+                e.stopPropagation();
+                elements.headerProfileDropdown.classList.toggle("hidden");
+            });
+        }
+
+        // Hide profile dropdown on window click
+        window.addEventListener("click", () => {
+            if (elements.headerProfileDropdown) {
+                elements.headerProfileDropdown.classList.add("hidden");
+            }
+        });
+
+        // Dropdown logout button
+        if (elements.btnHeaderLogout) {
+            elements.btnHeaderLogout.addEventListener("click", logout);
+        }
+
+        // Account selectors clicks in choose account view
+        document.querySelectorAll(".google-account-item").forEach(item => {
+            // Ignore custom/another account item
+            if (item.id === "btn-custom-google-account") return;
+
+            item.addEventListener("click", () => {
+                const name = item.getAttribute("data-name");
+                const email = item.getAttribute("data-email");
+                const initials = item.getAttribute("data-initials");
+                
+                authenticateGoogleAccount(name, email, initials);
+            });
+        });
+
+        // Toggle custom login inputs trigger
+        if (elements.btnCustomGoogleAccount) {
+            elements.btnCustomGoogleAccount.addEventListener("click", () => {
+                elements.googleAuthAccountsView.style.display = "none";
+                elements.googleAuthCustomFields.classList.remove("hidden");
+            });
+        }
+
+        // Custom login back button
+        if (elements.btnBackAccounts) {
+            elements.btnBackAccounts.addEventListener("click", () => {
+                elements.googleAuthCustomFields.classList.add("hidden");
+                elements.googleAuthAccountsView.style.display = "flex";
+            });
+        }
+
+        // Confirm manual custom account click
+        if (elements.btnCustomLoginConfirm) {
+            elements.btnCustomLoginConfirm.addEventListener("click", () => {
+                const email = elements.inputCustomEmail.value.trim();
+                const name = elements.inputCustomName.value.trim();
+                
+                if (!email || !name) {
+                    alert("Please enter both a Google Email Address and your Display Name.");
+                    return;
+                }
+                if (!email.includes("@")) {
+                    alert("Please enter a valid Google email address.");
+                    return;
+                }
+
+                // Parse initials
+                const initials = name.split(" ").map(n => n[0]).join("").substring(0, 2).toUpperCase() || "US";
+                
+                authenticateGoogleAccount(name, email, initials);
             });
         }
     }

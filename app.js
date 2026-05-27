@@ -1014,6 +1014,7 @@ document.addEventListener("DOMContentLoaded", () => {
             bContainer.style.left = `${state.barcodeX}%`;
             bContainer.style.top = `${state.barcodeY}%`;
             bContainer.style.width = `${state.barcodeWidth}%`;
+            bContainer.style.height = `${state.barHeight}px`;
 
             // Clear any old resize handle
             const oldHandle = bContainer.querySelector(".resize-handle");
@@ -1836,6 +1837,7 @@ document.addEventListener("DOMContentLoaded", () => {
         bWrap.style.left = `${state.barcodeX}%`;
         bWrap.style.top = `${state.barcodeY}%`;
         bWrap.style.width = `${state.barcodeWidth}%`;
+        bWrap.style.height = `${state.barHeight}px`;
         
         const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
         svg.id = `print-barcode-${item.id}`;

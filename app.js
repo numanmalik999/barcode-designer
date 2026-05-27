@@ -139,6 +139,7 @@ document.addEventListener("DOMContentLoaded", () => {
         codeCategory: "barcode",
         barWidth: 2,
         barHeight: 50,
+        qrSize: 100,
         showText: true, // Display barcode number text under bars
         textSize: 14,
         barcodeColor: "#000000",
@@ -236,6 +237,8 @@ document.addEventListener("DOMContentLoaded", () => {
         barcodeTextSizeField: document.getElementById("barcode-text-size-field"),
         barcodeColorLabel: document.getElementById("barcode-color-label"),
         barcodeBgLabel: document.getElementById("barcode-bg-label"),
+        qrcodeSize: document.getElementById("qrcode-size"),
+        qrcodeDimensionsRow: document.getElementById("qrcode-dimensions-row"),
         
         // QR dynamic sub-form inputs
         codeCategoryControl: document.getElementById("code-category-control"),
@@ -527,6 +530,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
         bindInput(elements.barcodeBarWidth, 'barWidth', 'number', renderActivePreview);
         bindInput(elements.barcodeBarHeight, 'barHeight', 'number', renderActivePreview);
+        if (elements.qrcodeSize) {
+            bindInput(elements.qrcodeSize, 'qrSize', 'number', renderActivePreview);
+        }
         bindInput(elements.barcodeTextSize, 'textSize', 'number', renderActivePreview);
         
         bindInputHexColor(elements.barcodeColor, elements.barcodeColorHex, 'barcodeColor', renderActivePreview);
@@ -1282,8 +1288,15 @@ document.addEventListener("DOMContentLoaded", () => {
         if (bContainer) {
             bContainer.style.left = `${state.barcodeX}%`;
             bContainer.style.top = `${state.barcodeY}%`;
-            bContainer.style.width = `${state.barcodeWidth}%`;
-            bContainer.style.height = `${state.barHeight}px`;
+            
+            const isQR = state.symbology.startsWith("QR_");
+            if (isQR) {
+                bContainer.style.width = `${state.qrSize}px`;
+                bContainer.style.height = `${state.qrSize}px`;
+            } else {
+                bContainer.style.width = `${state.barcodeWidth}%`;
+                bContainer.style.height = `${state.barHeight}px`;
+            }
 
             // Clear any old resize handle
             const oldHandle = bContainer.querySelector(".resize-handle");
@@ -1407,7 +1420,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     
                     // Render QR Code using the CDN library
                     QRCode.toDataURL(activeVal, {
-                        width: 250,
+                        width: state.qrSize * 2,
                         margin: 0,
                         color: {
                             dark: state.barcodeColor,
@@ -2010,7 +2023,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const isQR = state.symbology.startsWith("QR_");
             if (isQR) {
                 QRCode.toDataURL(state.barcodeValue, {
-                    width: 250,
+                    width: state.qrSize * 2,
                     margin: 0,
                     color: {
                         dark: state.barcodeColor,
@@ -2181,7 +2194,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 const qrPromises = printItems.map(item => {
                     const imgId = `#print-barcode-${item.id}`;
                     return QRCode.toDataURL(item.barcode, {
-                        width: 250,
+                        width: state.qrSize * 2,
                         margin: 0,
                         color: {
                             dark: state.barcodeColor,
@@ -2245,10 +2258,15 @@ document.addEventListener("DOMContentLoaded", () => {
         bWrap.style.position = "absolute";
         bWrap.style.left = `${state.barcodeX}%`;
         bWrap.style.top = `${state.barcodeY}%`;
-        bWrap.style.width = `${state.barcodeWidth}%`;
-        bWrap.style.height = `${state.barHeight}px`;
-        
         const isQR = state.symbology.startsWith("QR_");
+        
+        if (isQR) {
+            bWrap.style.width = `${state.qrSize}px`;
+            bWrap.style.height = `${state.qrSize}px`;
+        } else {
+            bWrap.style.width = `${state.barcodeWidth}%`;
+            bWrap.style.height = `${state.barHeight}px`;
+        }
         
         if (isQR) {
             const img = document.createElement("img");
@@ -2313,6 +2331,9 @@ document.addEventListener("DOMContentLoaded", () => {
         
         // Toggle drawing style inputs based on category
         elements.barcodeDimensionsRow.classList.toggle("hidden", isQR);
+        if (elements.qrcodeDimensionsRow) {
+            elements.qrcodeDimensionsRow.classList.toggle("hidden", !isQR);
+        }
         elements.barcodeTextSizeField.classList.toggle("hidden", isQR);
         
         if (isQR) {
@@ -2360,6 +2381,9 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         elements.barcodeBarWidth.value = state.barWidth;
         elements.barcodeBarHeight.value = state.barHeight;
+        if (elements.qrcodeSize) {
+            elements.qrcodeSize.value = state.qrSize;
+        }
         elements.barcodeShowNumber.checked = state.showText;
         elements.barcodeTextSize.value = state.textSize;
         elements.barcodeColor.value = state.barcodeColor;

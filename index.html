@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BarcodeForge - Premium Custom Barcode Designer & Batch Printer</title>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    
+    <!-- Custom Style -->
+    <link rel="stylesheet" href="styles.css">
+    
+    <!-- JsBarcode Library via CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+</head>
+<body>
+    <div class="app-container single-mode-active" id="app-container-el">
+        <!-- Top Navigation Bar -->
+        <header class="app-header">
+            <div class="header-logo">
+                <div class="logo-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="2" y="4" width="2" height="16" fill="currentColor"/>
+                        <rect x="6" y="4" width="3" height="16" fill="currentColor"/>
+                        <rect x="11" y="4" width="1" height="16" fill="currentColor"/>
+                        <rect x="14" y="4" width="4" height="16" fill="currentColor"/>
+                        <rect x="20" y="4" width="2" height="16" fill="currentColor"/>
+                    </svg>
+                </div>
+                <h1>BarcodeForge <span class="badge">v1.1</span></h1>
+            </div>
+            
+            <!-- Modular Workspace Mode selector -->
+            <div class="workspace-modes">
+                <button id="btn-mode-single" class="mode-tab btn active" title="Design and print one label instantly">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+                    Single Label Designer
+                </button>
+                <button id="btn-mode-batch" class="mode-tab btn" title="Print multiple barcodes using spreadsheet data">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h18v18H3zM21 9H3M21 15H3M12 3v18"/></svg>
+                    Batch Spreadsheet Matrix
+                </button>
+            </div>
+            
+            <div class="header-actions">
+                <button id="theme-toggle" class="btn btn-secondary icon-only" title="Toggle Theme" aria-label="Toggle Theme">
+                    <svg class="sun-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="5"></circle>
+                        <line x1="12" y1="1" x2="12" y2="3"></line>
+                        <line x1="12" y1="21" x2="12" y2="23"></line>
+                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                        <line x1="1" y1="12" x2="3" y2="12"></line>
+                        <line x1="21" y1="12" x2="23" y2="12"></line>
+                        <line x1="4.22" y1="19.72" x2="5.64" y2="18.30"></line>
+                        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                    </svg>
+                    <svg class="moon-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Workspace Grid -->
+        <main class="app-workspace">
+            
+            <!-- Left Panel: Sidebar Editor Controls -->
+            <aside class="sidebar-panel">
+                <div class="tabs-nav">
+                    <button class="tab-btn active" data-tab="design">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                        Design
+                    </button>
+                    <button class="tab-btn" data-tab="layout">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+                        Size & Grid
+                    </button>
+                    <button class="tab-btn" data-tab="printing">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                        Printer Setup
+                    </button>
+                </div>
+
+                <!-- TAB: DESIGN CONTROLS -->
+                <div class="tab-content" id="tab-design">
+                    <!-- Section: Core Data -->
+                    <div class="control-group">
+                        <h3>1. Barcode Source Data</h3>
+                        <div class="form-field">
+                            <label for="barcode-value">Barcode Value / Data</label>
+                            <input type="text" id="barcode-value" value="BF-987654" placeholder="Enter barcode data">
+                        </div>
+                        <div class="form-field">
+                            <label for="barcode-symbology">Symbology (Format)</label>
+                            <select id="barcode-symbology">
+                                <option value="CODE128">Code 128 (Alphanumeric - Recommended)</option>
+                                <option value="CODE39">Code 39 (Alphanumeric)</option>
+                                <option value="EAN13">EAN-13 (13 digits Retail)</option>
+                                <option value="EAN8">EAN-8 (8 digits Retail)</option>
+                                <option value="UPC">UPC-A (12 digits Retail)</option>
+                                <option value="ITF14">ITF-14 (Interleaved 2 of 5)</option>
+                                <option value="MSI">MSI / Modified Plessey</option>
+                                <option value="pharmacode">Pharmacode</option>
+                                <option value="codabar">Codabar</option>
+                            </select>
+                        </div>
+                        <div class="form-row" style="margin-top: 10px;">
+                            <div class="form-field" style="grid-column: span 2;">
+                                <label class="checkbox-container">
+                                    <input type="checkbox" id="barcode-show-number" checked>
+                                    <span class="checkmark"></span>
+                                    Display Barcode Number (Hide/Show)
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Section: Dynamic Headers/Footers -->
+                    <div class="control-group">
+                        <div class="group-header">
+                            <h3>2. Custom Headers & Footers</h3>
+                        </div>
+                        <p class="settings-hint" style="margin-bottom: 12px;">Add unlimited headers (above barcode) or footers (below barcode) with individual styles.</p>
+                        
+                        <!-- LIST OF DYNAMIC FIELDS (Populated by JS) -->
+                        <div id="dynamic-fields-list" class="dynamic-fields-container">
+                            <!-- Filled programmatically -->
+                        </div>
+
+                        <!-- Separate Add Header / Add Footer Buttons -->
+                        <div class="field-buttons-row" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px;">
+                            <button class="btn btn-secondary" id="btn-add-header" style="padding: 6px 8px; font-size: 0.8rem; height: 32px;" title="Add text element above the barcode">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="vertical-align: middle; margin-right: 2px;"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                                + Add Header
+                            </button>
+                            <button class="btn btn-secondary" id="btn-add-footer" style="padding: 6px 8px; font-size: 0.8rem; height: 32px;" title="Add text element below the barcode">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="vertical-align: middle; margin-right: 2px;"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                                + Add Footer
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Section: Barcode Drawing Style -->
+                    <div class="control-group">
+                        <h3>3. Barcode Drawing Parameters</h3>
+                        <div class="form-row">
+                            <div class="form-field">
+                                <label for="barcode-bar-width">Bar Width (px)</label>
+                                <input type="number" id="barcode-bar-width" min="1" max="10" step="0.5" value="2">
+                            </div>
+                            <div class="form-field">
+                                <label for="barcode-bar-height">Bar Height (px)</label>
+                                <input type="number" id="barcode-bar-height" min="10" max="300" value="70">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-field">
+                                <label for="barcode-text-size">Value Font Size (px)</label>
+                                <input type="number" id="barcode-text-size" min="8" max="36" value="14">
+                            </div>
+                            <div class="form-field">
+                                <label for="barcode-color">Barcode Color</label>
+                                <div class="color-picker-wrapper">
+                                    <input type="color" id="barcode-color" value="#000000">
+                                    <span id="barcode-color-hex" class="hex-text">#000000</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-field">
+                                <label for="barcode-bg">Inner Background Fill</label>
+                                <div class="color-picker-wrapper">
+                                    <input type="color" id="barcode-bg" value="#ffffff">
+                                    <span id="barcode-bg-hex" class="hex-text">#ffffff</span>
+                                </div>
+                            </div>
+                            <div class="form-field">
+                                <label for="barcode-offset-y">Vertical Offset (Shift px)</label>
+                                <input type="number" id="barcode-offset-y" value="0" placeholder="e.g. -5 or 10">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB: SIZE & GRID LAYOUT -->
+                <div class="tab-content hidden" id="tab-layout">
+                    <div class="control-group">
+                        <h3>Label Physical Dimensions</h3>
+                        <div class="form-row">
+                            <div class="form-field">
+                                <label for="label-unit">Unit</label>
+                                <select id="label-unit">
+                                    <option value="mm" selected>Millimeters (mm)</option>
+                                    <option value="in">Inches (in)</option>
+                                    <option value="px">Pixels (px)</option>
+                                </select>
+                            </div>
+                            <div class="form-field">
+                                <label for="label-preset">Preset Size</label>
+                                <select id="label-preset">
+                                    <option value="custom">Custom Size</option>
+                                    <option value="70x30" selected>70 x 30 mm (Standard Product)</option>
+                                    <option value="50x25">50 x 25 mm (Small Jewelry)</option>
+                                    <option value="100x50">100 x 50 mm (Medium Shipping)</option>
+                                    <option value="100x150">100 x 150 mm (Large 4"x6" Cargo)</option>
+                                    <option value="1.5x1">1.5" x 1.0" (Standard Roll)</option>
+                                    <option value="3x2">3.0" x 2.0" (Medium Roll)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-field">
+                                <label for="label-width">Width</label>
+                                <input type="number" id="label-width" min="10" max="1000" step="0.5" value="70">
+                            </div>
+                            <div class="form-field">
+                                <label for="label-height">Height</label>
+                                <input type="number" id="label-height" min="10" max="1000" step="0.5" value="30">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-field">
+                                <label for="label-padding">Internal Padding (px)</label>
+                                <input type="number" id="label-padding" min="0" max="100" value="12">
+                            </div>
+                            <div class="form-field">
+                                <label for="label-radius">Corner Radius (px)</label>
+                                <input type="number" id="label-radius" min="0" max="50" value="4">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="control-group">
+                        <h3>Preview Aesthetics</h3>
+                        <div class="form-row">
+                            <div class="form-field">
+                                <label for="card-bg">Label Color</label>
+                                <div class="color-picker-wrapper">
+                                    <input type="color" id="card-bg" value="#ffffff">
+                                    <span id="card-bg-hex" class="hex-text">#ffffff</span>
+                                </div>
+                            </div>
+                            <div class="form-field">
+                                <label for="card-border-show">Border Line</label>
+                                <select id="card-border-show">
+                                    <option value="solid" selected>Solid border (Cut Guide)</option>
+                                    <option value="dashed">Dashed border</option>
+                                    <option value="none">No border (Invisible)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB: PRINTER SETUP -->
+                <div class="tab-content hidden" id="tab-printing">
+                    <div class="control-group">
+                        <h3>Printer Output Mode</h3>
+                        <div class="form-field">
+                            <label for="print-mode">Layout Mode</label>
+                            <select id="print-mode">
+                                <option value="roll" selected>Single Label Roll (Label Printer / Dymo / Zebra)</option>
+                                <option value="grid">Multi-Label Grid Sheet (Standard A4/Letter Office Paper)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="print-roll-settings" class="control-group">
+                        <h3>Roll Printer Settings</h3>
+                        <p class="settings-hint">Outputs exactly one label per page matching physical label size. Ensure your printer driver is configured to the identical physical roll size.</p>
+                    </div>
+
+                    <div id="print-grid-settings" class="control-group hidden">
+                        <h3>Grid Paper Settings (Sheet)</h3>
+                        <div class="form-field">
+                            <label for="grid-preset">Sheet Template</label>
+                            <select id="grid-preset">
+                                <option value="custom" selected>Custom Matrix Layout</option>
+                                <option value="a4-3x7">A4 Sheet: 3 Columns x 7 Rows (21 Labels)</option>
+                                <option value="a4-4x10">A4 Sheet: 4 Columns x 10 Rows (40 Labels)</option>
+                                <option value="letter-2x5">Letter Sheet: 2 Columns x 5 Rows (10 Labels)</option>
+                                <option value="letter-3x10">Letter Sheet: 3 Columns x 10 Rows (30 Labels - Avery 5160)</option>
+                            </select>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-field">
+                                <label for="grid-cols">Columns</label>
+                                <input type="number" id="grid-cols" min="1" max="10" value="3">
+                            </div>
+                            <div class="form-field">
+                                <label for="grid-rows">Rows</label>
+                                <input type="number" id="grid-rows" min="1" max="30" value="7">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-field">
+                                <label for="grid-gap-x">Col Gap (mm)</label>
+                                <input type="number" id="grid-gap-x" min="0" max="50" step="0.5" value="2">
+                            </div>
+                            <div class="form-field">
+                                <label for="grid-gap-y">Row Gap (mm)</label>
+                                <input type="number" id="grid-gap-y" min="0" max="50" step="0.5" value="0">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-field">
+                                <label for="grid-margin-top">Top Margin (mm)</label>
+                                <input type="number" id="grid-margin-top" min="0" max="100" value="10">
+                            </div>
+                            <div class="form-field">
+                                <label for="grid-margin-left">Left Margin (mm)</label>
+                                <input type="number" id="grid-margin-left" min="0" max="100" value="10">
+                            </div>
+                        </div>
+                        <div class="form-field">
+                            <label class="checkbox-container">
+                                <input type="checkbox" id="grid-show-cut-lines" checked>
+                                <span class="checkmark"></span>
+                                Draw light grid lines on print (Sticker alignment guide)
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Center Panel: WYSIWYG Visual Canvas -->
+            <section class="canvas-panel">
+                <div class="canvas-toolbar">
+                    <div class="zoom-controls">
+                        <button id="btn-zoom-out" class="btn btn-secondary icon-only" title="Zoom Out" aria-label="Zoom Out">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        </button>
+                        <span id="zoom-indicator">100%</span>
+                        <button id="btn-zoom-in" class="btn btn-secondary icon-only" title="Zoom In" aria-label="Zoom In">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        </button>
+                        <button id="btn-zoom-fit" class="btn btn-secondary" title="Fit Screen">Fit Screen</button>
+                    </div>
+
+                    <!-- Direct Single Print Trigger -->
+                    <div class="direct-print-actions">
+                        <button id="btn-print-single" class="btn btn-primary">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                                <rect x="6" y="14" width="12" height="8"></rect>
+                            </svg>
+                            <span>Print This Label</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="canvas-viewport" id="viewport">
+                    <!-- Horizontal Ruler -->
+                    <div class="ruler ruler-h" id="ruler-h"></div>
+                    <!-- Vertical Ruler -->
+                    <div class="ruler ruler-v" id="ruler-v"></div>
+                    
+                    <!-- Physical Canvas Container -->
+                    <div class="label-wrapper" id="label-wrapper">
+                        <!-- Visual representation of physical card -->
+                        <div class="label-card" id="label-card">
+                            <!-- Barcode SVG Container -->
+                            <div class="barcode-container" id="barcode-container-el">
+                                <svg id="barcode-element"></svg>
+                                <div id="barcode-error-msg" class="barcode-error hidden">Invalid barcode data for current format</div>
+                            </div>
+                            <!-- Dynamic absolute fields are rendered directly here by JS -->
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="canvas-footer">
+                    <span id="label-dimension-display">Size: 70.0mm x 30.0mm</span>
+                    <span id="dpi-scale-display">Viewport DPI Scale: 100%</span>
+                </div>
+            </section>
+        </main>
+
+        <!-- Bottom Panel: Batch Generator, Spreadsheet Editor, CSV Drag & Drop (Only visible in BATCH mode) -->
+        <footer class="app-bottom-panel collapsed" id="bottom-panel">
+            <div class="panel-header">
+                <div class="panel-title" id="panel-toggle-btn">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" id="panel-toggle-icon">
+                        <polyline points="18 15 12 9 6 15"></polyline>
+                    </svg>
+                    <h2>Batch Spreadsheet Matrix (<span id="batch-count">1</span> Items loaded)</h2>
+                </div>
+                <div class="panel-actions">
+                    <!-- Custom Sequence Generator -->
+                    <button class="btn btn-secondary" id="btn-open-sequence" title="Bulk Create Custom Sequences">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                        Generate Sequence
+                    </button>
+                    
+                    <!-- CSV Operations -->
+                    <div class="csv-upload-wrapper">
+                        <input type="file" id="csv-file-input" accept=".csv,.txt" style="display: none;">
+                        <button class="btn btn-secondary" id="btn-csv-trigger">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                            Import CSV
+                        </button>
+                    </div>
+                    
+                    <!-- Actions -->
+                    <button class="btn btn-secondary" id="btn-clear-batch">Clear All</button>
+                    <button class="btn btn-primary" id="btn-print-batch">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2 2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                        <span>Print Batch</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="panel-body" id="panel-body-content">
+                <!-- CSV Drag and Drop Zone Overlay -->
+                <div class="drag-drop-zone" id="csv-drop-zone">
+                    <div class="zone-content">
+                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                            <polyline points="14 2 14 8 20 8"></polyline>
+                            <line x1="12" y1="18" x2="12" y2="12"></line>
+                            <line x1="9" y1="15" x2="15" y2="15"></line>
+                        </svg>
+                        <p>Drag and Drop your CSV file here, or <strong>browse files</strong></p>
+                        <span class="subtext">CSV columns will dynamically map into your active Text Fields!</span>
+                    </div>
+                </div>
+
+                <div class="panel-split-layout">
+                    <!-- Left: Batch Data Table (dynamic headers) -->
+                    <div class="table-container">
+                        <table id="batch-table">
+                            <thead id="batch-table-head">
+                                <!-- Populated dynamically by JS -->
+                            </thead>
+                            <tbody id="batch-table-body">
+                                <!-- Populated dynamically by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- Right: Quick Manual Inserter -->
+                    <div class="manual-entry-sidebar">
+                        <div class="sidebar-block" id="block-manual">
+                            <h3>Add Single Item</h3>
+                            <div class="form-field">
+                                <label>Barcode Value</label>
+                                <input type="text" id="manual-data" placeholder="Barcode value (e.g. 12345)">
+                            </div>
+                            
+                            <!-- Dynamic inputs container based on current fields -->
+                            <div id="manual-dynamic-fields-inputs">
+                                <!-- Populated dynamically by JS -->
+                            </div>
+                            
+                            <button class="btn btn-secondary btn-full" id="btn-add-manual" style="margin-top: 10px;">Add to Batch</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Dialog Modal: Sequence Generator -->
+    <div class="modal-overlay" id="sequence-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2>Generate Numeric Barcode Sequence</h2>
+                <button class="modal-close" id="btn-close-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="modal-description">Create a batch of incremental barcodes in bulk by defining a pattern, prefix, starting serial, and count.</p>
+                
+                <div class="form-row">
+                    <div class="form-field">
+                        <label for="seq-prefix">Prefix Text</label>
+                        <input type="text" id="seq-prefix" value="ITEM-" placeholder="e.g. SK-">
+                    </div>
+                    <div class="form-field">
+                        <label for="seq-suffix">Suffix Text</label>
+                        <input type="text" id="seq-suffix" value="" placeholder="e.g. -A">
+                    </div>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-field">
+                        <label for="seq-start">Start Sequence Number</label>
+                        <input type="number" id="seq-start" min="0" value="1001">
+                    </div>
+                    <div class="form-field">
+                        <label for="seq-digits">Digit Padding</label>
+                        <input type="number" id="seq-digits" min="1" max="10" value="4" title="Number of digits (zeros will be padded)">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-field">
+                        <label for="seq-count">Number of Labels to Generate</label>
+                        <input type="number" id="seq-count" min="1" max="500" value="20">
+                    </div>
+                    <div class="form-field">
+                        <label for="seq-step">Increment Step</label>
+                        <input type="number" id="seq-step" min="1" value="1">
+                    </div>
+                </div>
+
+                <!-- Dynamic global values for sequence -->
+                <div id="sequence-dynamic-fields-inputs">
+                    <!-- Populated dynamically by JS -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="btn-cancel-modal">Cancel</button>
+                <button class="btn btn-primary" id="btn-confirm-sequence">Generate Batch Items</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hidden Layout container for physical DOM rendering during batch print -->
+    <div id="print-output-container" class="print-only">
+        <!-- populated dynamically when printing -->
+    </div>
+
+    <!-- Application Script -->
+    <script src="app.js"></script>
+</body>
+</html>

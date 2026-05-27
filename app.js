@@ -1,0 +1,2002 @@
+/* ==========================================================================
+   BARCODEFORGE APPLICATION CONTROLLER - MODULAR & DYNAMIC UPGRADES
+   ========================================================================== */
+
+document.addEventListener("DOMContentLoaded", () => {
+    
+    // Constants
+    const PX_PER_MM = 3.779527559; // Scale factor (1mm at 96 DPI)
+    const PX_PER_INCH = 96.0;
+
+    // Core Application State
+    const state = {
+        theme: "dark",
+        workspaceMode: "single", // single, batch
+        zoom: 100, // percentage
+        selectedItemId: 1, // active item in designer
+        selectedElementId: "barcode", // Currently focused visual card element
+        
+        // Label dimensions
+        unit: "mm",
+        width: 70.0,
+        height: 30.0,
+        padding: 12, // pixels
+        radius: 4,  // pixels
+        labelBg: "#ffffff",
+        borderStyle: "solid", // solid, dashed, none
+        
+        // Barcode Parameters
+        barcodeValue: "BF-987654",
+        symbology: "CODE128",
+        barWidth: 2,
+        barHeight: 70,
+        showText: true, // Display barcode number text under bars
+        textSize: 14,
+        barcodeColor: "#000000",
+        barcodeBg: "#ffffff",
+        
+        // Barcode absolute coordinate positions (Percentages)
+        barcodeX: 10, 
+        barcodeY: 28,
+        barcodeWidth: 80,
+        
+        // Dynamic Headers and Footers
+        textFields: [
+            {
+                id: "header",
+                name: "Header",
+                content: "BARCODEFORGE LABS",
+                position: "above", 
+                size: 14,
+                weight: "600",
+                align: "center",
+                spacing: 4,
+                enabled: true,
+                collapsed: false,
+                x: 5,   // Percentage X (left)
+                y: 8,   // Percentage Y (top)
+                width: 90 // Percentage Width
+            },
+            {
+                id: "footer",
+                name: "Footer",
+                content: "* PRE-RELEASE VERSION *",
+                position: "below",
+                size: 11,
+                weight: "400",
+                align: "center",
+                spacing: 6,
+                enabled: true,
+                collapsed: false,
+                x: 5,
+                y: 78,
+                width: 90
+            }
+        ],
+
+        // Printing Config
+        printMode: "roll", // roll, grid
+        gridCols: 3,
+        gridRows: 7,
+        gridGapX: 2, // mm
+        gridGapY: 0, // mm
+        gridMarginTop: 10, // mm
+        gridMarginLeft: 10, // mm
+        gridShowCutLines: true,
+
+        // Batch Database (Spreadsheet Matrix)
+        batchItems: [
+            {
+                id: 1,
+                barcode: "BF-987654",
+                checked: true,
+                overrides: {
+                    header: "BARCODEFORGE LABS",
+                    footer: "* PRE-RELEASE VERSION *"
+                }
+            }
+        ]
+    };
+
+    // DOM Elements
+    const elements = {
+        html: document.documentElement,
+        appContainer: document.getElementById("app-container-el"),
+        themeToggle: document.getElementById("theme-toggle"),
+        btnModeSingle: document.getElementById("btn-mode-single"),
+        btnModeBatch: document.getElementById("btn-mode-batch"),
+        tabButtons: document.querySelectorAll(".tab-btn"),
+        tabContents: document.querySelectorAll(".tab-content"),
+        
+        // Inputs: Barcode
+        barcodeValueInput: document.getElementById("barcode-value"),
+        barcodeSymbology: document.getElementById("barcode-symbology"),
+        barcodeBarWidth: document.getElementById("barcode-bar-width"),
+        barcodeBarHeight: document.getElementById("barcode-bar-height"),
+        barcodeShowNumber: document.getElementById("barcode-show-number"),
+        barcodeTextSize: document.getElementById("barcode-text-size"),
+        barcodeColor: document.getElementById("barcode-color"),
+        barcodeColorHex: document.getElementById("barcode-color-hex"),
+        barcodeBg: document.getElementById("barcode-bg"),
+        barcodeBgHex: document.getElementById("barcode-bg-hex"),
+        barcodeOffsetY: document.getElementById("barcode-offset-y"),
+        
+        // Custom Fields inputs
+        btnAddHeader: document.getElementById("btn-add-header"),
+        btnAddFooter: document.getElementById("btn-add-footer"),
+        dynamicFieldsList: document.getElementById("dynamic-fields-list"),
+
+        // Inputs: Layout Dimensions
+        labelUnit: document.getElementById("label-unit"),
+        labelPreset: document.getElementById("label-preset"),
+        labelWidth: document.getElementById("label-width"),
+        labelHeight: document.getElementById("label-height"),
+        labelPadding: document.getElementById("label-padding"),
+        labelRadius: document.getElementById("label-radius"),
+        cardBg: document.getElementById("card-bg"),
+        cardBgHex: document.getElementById("card-bg-hex"),
+        cardBorderShow: document.getElementById("card-border-show"),
+
+        // Inputs: Printing Layout
+        printMode: document.getElementById("print-mode"),
+        printRollSettings: document.getElementById("print-roll-settings"),
+        printGridSettings: document.getElementById("print-grid-settings"),
+        gridPreset: document.getElementById("grid-preset"),
+        gridCols: document.getElementById("grid-cols"),
+        gridRows: document.getElementById("grid-rows"),
+        gridGapX: document.getElementById("grid-gap-x"),
+        gridGapY: document.getElementById("grid-gap-y"),
+        gridMarginTop: document.getElementById("grid-margin-top"),
+        gridMarginLeft: document.getElementById("grid-margin-left"),
+        gridShowCutLines: document.getElementById("grid-show-cut-lines"),
+
+        // Canvas Designer elements
+        viewport: document.getElementById("viewport"),
+        rulerH: document.getElementById("ruler-h"),
+        rulerV: document.getElementById("ruler-v"),
+        labelWrapper: document.getElementById("label-wrapper"),
+        labelCard: document.getElementById("label-card"),
+        canvasFieldsAbove: document.getElementById("canvas-fields-above"),
+        canvasFieldsBelow: document.getElementById("canvas-fields-below"),
+        barcodeElement: document.getElementById("barcode-element"),
+        barcodeErrorMsg: document.getElementById("barcode-error-msg"),
+        labelDimDisplay: document.getElementById("label-dimension-display"),
+        dpiScaleDisplay: document.getElementById("dpi-scale-display"),
+        zoomIndicator: document.getElementById("zoom-indicator"),
+        btnZoomIn: document.getElementById("btn-zoom-in"),
+        btnZoomOut: document.getElementById("btn-zoom-out"),
+        btnZoomFit: document.getElementById("btn-zoom-fit"),
+        btnPrintSingle: document.getElementById("btn-print-single"),
+
+        // Bottom Spreadsheet Panel elements
+        bottomPanel: document.getElementById("bottom-panel"),
+        panelToggleBtn: document.getElementById("panel-toggle-btn"),
+        batchCount: document.getElementById("batch-count"),
+        batchTableHead: document.getElementById("batch-table-head"),
+        batchTableBody: document.getElementById("batch-table-body"),
+        manualData: document.getElementById("manual-data"),
+        manualDynamicFields: document.getElementById("manual-dynamic-fields-inputs"),
+        btnAddManual: document.getElementById("btn-add-manual"),
+        btnClearBatch: document.getElementById("btn-clear-batch"),
+        btnCsvTrigger: document.getElementById("btn-csv-trigger"),
+        csvFileInput: document.getElementById("csv-file-input"),
+        csvDropZone: document.getElementById("csv-drop-zone"),
+        btnOpenSequence: document.getElementById("btn-open-sequence"),
+        btnPrintBatch: document.getElementById("btn-print-batch"),
+        
+        // Sequence Generator Modal Elements
+        sequenceModal: document.getElementById("sequence-modal"),
+        btnCloseModal: document.getElementById("btn-close-modal"),
+        btnCancelModal: document.getElementById("btn-cancel-modal"),
+        btnConfirmSequence: document.getElementById("btn-confirm-sequence"),
+        seqPrefix: document.getElementById("seq-prefix"),
+        seqSuffix: document.getElementById("seq-suffix"),
+        seqStart: document.getElementById("seq-start"),
+        seqDigits: document.getElementById("seq-digits"),
+        seqCount: document.getElementById("seq-count"),
+        seqStep: document.getElementById("seq-step"),
+        seqDynamicFields: document.getElementById("sequence-dynamic-fields-inputs"),
+        
+        // Hidden printing output grid
+        printOutputContainer: document.getElementById("print-output-container")
+    };
+
+    // ==========================================================================
+    // INITIALIZATION & MODULAR WORKSPACE CONTROLLER
+    // ==========================================================================
+
+    function init() {
+        setupEventListeners();
+        syncInputsFromState();
+        setupDragAndDrop();
+        renderTextFieldsSidebar();
+        renderActivePreview();
+        updateBatchTable();
+        
+        // Select first item
+        if (state.batchItems.length > 0) {
+            selectBatchItem(state.batchItems[0].id);
+        }
+
+        setTimeout(fitCanvasToScreen, 150);
+    }
+
+    function setupEventListeners() {
+        // Theme switcher
+        elements.themeToggle.addEventListener("click", () => {
+            const currentTheme = elements.html.getAttribute("data-theme");
+            const newTheme = currentTheme === "dark" ? "light" : "dark";
+            elements.html.setAttribute("data-theme", newTheme);
+            state.theme = newTheme;
+        });
+
+        // Modular Mode Switchers
+        elements.btnModeSingle.addEventListener("click", () => {
+            state.workspaceMode = "single";
+            elements.btnModeSingle.classList.add("active");
+            elements.btnModeBatch.classList.remove("active");
+            elements.appContainer.classList.add("single-mode-active");
+            
+            // Re-render canvas fit
+            setTimeout(fitCanvasToScreen, 150);
+        });
+
+        elements.btnModeBatch.addEventListener("click", () => {
+            state.workspaceMode = "batch";
+            elements.btnModeBatch.classList.add("active");
+            elements.btnModeSingle.classList.remove("active");
+            elements.appContainer.classList.remove("single-mode-active");
+            
+            // Sync database spreadsheet table
+            updateBatchTable();
+            if (state.batchItems.length > 0) {
+                selectBatchItem(state.selectedItemId || state.batchItems[0].id);
+            }
+            
+            // Re-render canvas fit
+            setTimeout(fitCanvasToScreen, 150);
+        });
+
+        // Left panels tabs controller
+        elements.tabButtons.forEach(btn => {
+            btn.addEventListener("click", () => {
+                elements.tabButtons.forEach(b => b.classList.remove("active"));
+                elements.tabContents.forEach(c => c.classList.add("hidden"));
+                
+                btn.classList.add("active");
+                const tabId = `tab-${btn.getAttribute("data-tab")}`;
+                document.getElementById(tabId).classList.remove("hidden");
+                state.activeTab = btn.getAttribute("data-tab");
+            });
+        });
+
+        // Bind Barcode Number hide/show checkbox
+        elements.barcodeShowNumber.addEventListener("change", (e) => {
+            state.showText = e.target.checked;
+            renderActivePreview();
+        });
+
+        // Helper to add custom fields dynamically
+        function addCustomField(position) {
+            const newId = `field_${Date.now()}`;
+            const isHeader = position === "above";
+            const typeText = isHeader ? "Header" : "Footer";
+            const fieldCount = state.textFields.length + 1;
+            
+            const newField = {
+                id: newId,
+                name: `Text ${typeText} ${fieldCount}`,
+                content: `New ${typeText} Content`,
+                position: position,
+                size: 12,
+                weight: "400",
+                align: "center",
+                spacing: 4,
+                enabled: true,
+                collapsed: false,
+                x: 5,
+                y: isHeader ? 12 : 78,
+                width: 90
+            };
+            
+            state.textFields.push(newField);
+            
+            renderTextFieldsSidebar();
+            renderActivePreview();
+            if (state.workspaceMode === "batch") {
+                updateBatchTable();
+            }
+        }
+
+        // Add Dynamic Header Button
+        elements.btnAddHeader.addEventListener("click", () => {
+            addCustomField("above");
+        });
+
+        // Add Dynamic Footer Button
+        elements.btnAddFooter.addEventListener("click", () => {
+            addCustomField("below");
+        });
+
+        // Bind all inputs in real-time
+        bindInput(elements.barcodeValueInput, 'barcodeValue', 'string', (val) => {
+            if (state.workspaceMode === "batch" && state.selectedItemId > 0) {
+                updateActiveItemProperty('barcode', val);
+            }
+            renderActivePreview();
+        });
+        bindInput(elements.barcodeSymbology, 'symbology', 'string', renderActivePreview);
+        bindInput(elements.barcodeBarWidth, 'barWidth', 'number', renderActivePreview);
+        bindInput(elements.barcodeBarHeight, 'barHeight', 'number', renderActivePreview);
+        bindInput(elements.barcodeTextSize, 'textSize', 'number', renderActivePreview);
+        
+        bindInputHexColor(elements.barcodeColor, elements.barcodeColorHex, 'barcodeColor', renderActivePreview);
+        bindInputHexColor(elements.barcodeBg, elements.barcodeBgHex, 'barcodeBg', renderActivePreview);
+        bindInput(elements.barcodeOffsetY, 'barcodeY', 'number', renderActivePreview);
+
+        // Dimensions inputs
+        bindInput(elements.labelUnit, 'unit', 'string', () => {
+            adjustDimensionsForUnitChange();
+            renderActivePreview();
+        });
+        bindInput(elements.labelWidth, 'width', 'number', renderActivePreview);
+        bindInput(elements.labelHeight, 'height', 'number', renderActivePreview);
+        bindInput(elements.labelPadding, 'padding', 'number', renderActivePreview);
+        bindInput(elements.labelRadius, 'radius', 'number', renderActivePreview);
+        bindInput(elements.cardBorderShow, 'borderStyle', 'string', renderActivePreview);
+        bindInputHexColor(elements.cardBg, elements.cardBgHex, 'labelBg', renderActivePreview);
+
+        // Label Dimension presets handler
+        elements.labelPreset.addEventListener("change", (e) => {
+            const preset = e.target.value;
+            if (preset === "custom") return;
+            
+            const [w, h, unit] = parsePreset(preset);
+            state.unit = unit;
+            state.width = w;
+            state.height = h;
+            
+            elements.labelUnit.value = unit;
+            elements.labelWidth.value = w;
+            elements.labelHeight.value = h;
+            
+            renderActivePreview();
+        });
+
+        // Printer inputs
+        elements.printMode.addEventListener("change", (e) => {
+            state.printMode = e.target.value;
+            elements.printRollSettings.classList.toggle("hidden", state.printMode !== "roll");
+            elements.printGridSettings.classList.toggle("hidden", state.printMode !== "grid");
+        });
+
+        bindInput(elements.gridCols, 'gridCols', 'number');
+        bindInput(elements.gridRows, 'gridRows', 'number');
+        bindInput(elements.gridGapX, 'gridGapX', 'number');
+        bindInput(elements.gridGapY, 'gridGapY', 'number');
+        bindInput(elements.gridMarginTop, 'gridMarginTop', 'number');
+        bindInput(elements.gridMarginLeft, 'gridMarginLeft', 'number');
+        
+        elements.gridShowCutLines.addEventListener("change", (e) => {
+            state.gridShowCutLines = e.target.checked;
+        });
+
+        elements.gridPreset.addEventListener("change", (e) => {
+            const template = e.target.value;
+            if (template === "custom") return;
+            applyGridPreset(template);
+        });
+
+        // Zoom Operations
+        elements.btnZoomIn.addEventListener("click", () => {
+            state.zoom = Math.min(300, state.zoom + 10);
+            updateZoom();
+        });
+        elements.btnZoomOut.addEventListener("click", () => {
+            state.zoom = Math.max(25, state.zoom - 10);
+            updateZoom();
+        });
+        elements.btnZoomFit.addEventListener("click", fitCanvasToScreen);
+
+        // Bottom collapsible spreadsheet panel toggle
+        elements.panelToggleBtn.addEventListener("click", () => {
+            elements.bottomPanel.classList.toggle("collapsed");
+        });
+
+        // Add manual single item to spreadsheet
+        elements.btnAddManual.addEventListener("click", () => {
+            const barVal = elements.manualData.value.trim();
+            if (!barVal) return;
+            
+            const overrides = {};
+            state.textFields.forEach(field => {
+                const inputEl = document.getElementById(`manual-field-${field.id}`);
+                const val = inputEl ? inputEl.value.trim() : "";
+                overrides[field.id] = val || field.content;
+            });
+            
+            const newItem = {
+                id: state.batchItems.length > 0 ? Math.max(...state.batchItems.map(i => i.id)) + 1 : 1,
+                barcode: barVal,
+                overrides: overrides,
+                checked: true
+            };
+            
+            state.batchItems.push(newItem);
+            
+            // Clean inputs
+            elements.manualData.value = "";
+            state.textFields.forEach(field => {
+                const inputEl = document.getElementById(`manual-field-${field.id}`);
+                if (inputEl) inputEl.value = "";
+            });
+            
+            updateBatchTable();
+            selectBatchItem(newItem.id);
+            elements.bottomPanel.classList.remove("collapsed");
+        });
+
+        elements.btnClearBatch.addEventListener("click", () => {
+            if (confirm("Are you sure you want to clear all batch items from database?")) {
+                state.batchItems = [];
+                updateBatchTable();
+                state.selectedItemId = 0;
+                renderActivePreview();
+            }
+        });
+
+        // Sequence Modal Trigger
+        elements.btnOpenSequence.addEventListener("click", () => {
+            renderSequenceModalFields();
+            elements.sequenceModal.classList.add("active");
+        });
+
+        const closeModal = () => elements.sequenceModal.classList.remove("active");
+        elements.btnCloseModal.addEventListener("click", closeModal);
+        elements.btnCancelModal.addEventListener("click", closeModal);
+        
+        elements.btnConfirmSequence.addEventListener("click", () => {
+            generateSequenceData();
+            closeModal();
+            elements.bottomPanel.classList.remove("collapsed");
+        });
+
+        // CSV Importer triggers
+        elements.btnCsvTrigger.addEventListener("click", () => {
+            elements.csvFileInput.click();
+        });
+
+        elements.csvFileInput.addEventListener("change", (e) => {
+            const file = e.target.files[0];
+            if (file) handleCSVFile(file);
+        });
+
+        // Drag and drop CSV handlers
+        window.addEventListener("dragenter", (e) => {
+            if (state.workspaceMode === "batch" && elements.bottomPanel.contains(e.target) && !elements.bottomPanel.classList.contains("collapsed")) {
+                elements.csvDropZone.classList.add("active");
+            }
+        });
+
+        elements.csvDropZone.addEventListener("dragover", (e) => {
+            e.preventDefault();
+        });
+
+        elements.csvDropZone.addEventListener("dragleave", (e) => {
+            const rect = elements.csvDropZone.getBoundingClientRect();
+            if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
+                elements.csvDropZone.classList.remove("active");
+            }
+        });
+
+        elements.csvDropZone.addEventListener("drop", (e) => {
+            e.preventDefault();
+            elements.csvDropZone.classList.remove("active");
+            
+            const file = e.dataTransfer.files[0];
+            if (file) handleCSVFile(file);
+        });
+
+        // Print Buttons
+        elements.btnPrintSingle.addEventListener("click", () => {
+            printSingleBarcode();
+        });
+
+        elements.btnPrintBatch.addEventListener("click", () => {
+            prepareAndPrintBatch(); // prints checked spreadsheet labels
+        });
+    }
+
+    // ==========================================================================
+    // VISUAL DYNAMIC DRAG, RESIZE, KEYBOARD & SIDEBAR SYNC ENGINE
+    // ==========================================================================
+
+    let activeDragElement = null;
+    let activeResizeElement = null;
+    let dragStartMouseX = 0;
+    let dragStartMouseY = 0;
+    let dragStartPercentX = 0;
+    let dragStartPercentY = 0;
+    let dragStartWidth = 0;
+
+    function setupDragAndDrop() {
+        // Event delegation on label card to listen to mousedown on fields/barcode/resize-handles
+        elements.labelCard.addEventListener("mousedown", (e) => {
+            // Check if user clicked a resize handle
+            const resizeHandle = e.target.closest(".resize-handle");
+            
+            if (resizeHandle) {
+                const parentEl = resizeHandle.parentElement;
+                const isBarcode = parentEl.classList.contains("barcode-container");
+                const fieldId = isBarcode ? "barcode" : parentEl.getAttribute("data-id");
+
+                activeResizeElement = parentEl;
+                dragStartMouseX = e.clientX;
+
+                if (isBarcode) {
+                    dragStartWidth = state.barcodeWidth;
+                } else {
+                    const field = state.textFields.find(f => f.id === fieldId);
+                    if (field) {
+                        dragStartWidth = field.width;
+                    }
+                }
+                
+                state.selectedElementId = fieldId;
+                renderActivePreview();
+                syncSidebarSelection(fieldId);
+                
+                e.preventDefault();
+                e.stopPropagation();
+                return;
+            }
+
+            // Otherwise check if dragging the main element
+            const dragTarget = e.target.closest(".label-field, .barcode-container");
+            if (!dragTarget) {
+                state.selectedElementId = null;
+                renderActivePreview();
+                return;
+            }
+
+            // If user is actively typing in text editor cursor, let them type
+            if (document.activeElement === dragTarget && dragTarget.getAttribute("contenteditable") === "true") {
+                return;
+            }
+
+            const isBarcode = dragTarget.classList.contains("barcode-container");
+            const fieldId = isBarcode ? "barcode" : dragTarget.getAttribute("data-id");
+
+            // Sync visual focus state
+            state.selectedElementId = fieldId;
+            renderActivePreview();
+            syncSidebarSelection(fieldId);
+
+            activeDragElement = dragTarget;
+            dragStartMouseX = e.clientX;
+            dragStartMouseY = e.clientY;
+
+            if (isBarcode) {
+                dragStartPercentX = state.barcodeX;
+                dragStartPercentY = state.barcodeY;
+            } else {
+                const field = state.textFields.find(f => f.id === fieldId);
+                if (field) {
+                    dragStartPercentX = field.x;
+                    dragStartPercentY = field.y;
+                }
+            }
+
+            e.preventDefault();
+        });
+
+        // Mouse Move Listener handles both Dragging and Resizing
+        window.addEventListener("mousemove", (e) => {
+            const cardRect = elements.labelCard.getBoundingClientRect();
+            const zoomScale = state.zoom / 100;
+            const unscaledCardWidth = cardRect.width / zoomScale;
+            const unscaledCardHeight = cardRect.height / zoomScale;
+
+            // 1. Resizing Action
+            if (activeResizeElement) {
+                const dx = e.clientX - dragStartMouseX;
+                const dPctW = (dx / zoomScale) / unscaledCardWidth * 100;
+                
+                const isBarcode = activeResizeElement.classList.contains("barcode-container");
+                
+                if (isBarcode) {
+                    state.barcodeWidth = Math.max(10, Math.min(100 - state.barcodeX, dragStartWidth + dPctW));
+                    activeResizeElement.style.width = `${state.barcodeWidth}%`;
+                } else {
+                    const fieldId = activeResizeElement.getAttribute("data-id");
+                    const field = state.textFields.find(f => f.id === fieldId);
+                    if (field) {
+                        field.width = Math.max(10, Math.min(100 - field.x, dragStartWidth + dPctW));
+                        activeResizeElement.style.width = `${field.width}%`;
+                    }
+                }
+                return;
+            }
+
+            // 2. Dragging Action
+            if (activeDragElement) {
+                const dx = e.clientX - dragStartMouseX;
+                const dy = e.clientY - dragStartMouseY;
+
+                const dPctX = (dx / zoomScale) / unscaledCardWidth * 100;
+                const dPctY = (dy / zoomScale) / unscaledCardHeight * 100;
+
+                const isBarcode = activeDragElement.classList.contains("barcode-container");
+
+                if (isBarcode) {
+                    state.barcodeX = Math.max(0, Math.min(100 - state.barcodeWidth, dragStartPercentX + dPctX));
+                    state.barcodeY = Math.max(0, Math.min(100 - 15, dragStartPercentY + dPctY));
+                    
+                    activeDragElement.style.left = `${state.barcodeX}%`;
+                    activeDragElement.style.top = `${state.barcodeY}%`;
+                    
+                    if (elements.barcodeOffsetY) {
+                        elements.barcodeOffsetY.value = Math.round(state.barcodeY);
+                    }
+                } else {
+                    const fieldId = activeDragElement.getAttribute("data-id");
+                    const field = state.textFields.find(f => f.id === fieldId);
+                    if (field) {
+                        field.x = Math.max(0, Math.min(100 - field.width, dragStartPercentX + dPctX));
+                        field.y = Math.max(0, Math.min(100 - 5, dragStartPercentY + dPctY));
+                        
+                        activeDragElement.style.left = `${field.x}%`;
+                        activeDragElement.style.top = `${field.y}%`;
+                    }
+                }
+            }
+        });
+
+        // Mouse Up Ends Actions
+        window.addEventListener("mouseup", () => {
+            if (activeDragElement || activeResizeElement) {
+                activeDragElement = null;
+                activeResizeElement = null;
+                renderActivePreview();
+            }
+        });
+
+        // Keyboard Arrow Keys Shifting nudge
+        window.addEventListener("keydown", (e) => {
+            if (!state.selectedElementId) return;
+
+            // Stop arrows moving layout if user is actively typing in inputs or text boxes
+            const focused = document.activeElement;
+            if (focused && (focused.tagName === "INPUT" || focused.tagName === "SELECT" || (focused.hasAttribute("contenteditable") && focused.getAttribute("contenteditable") === "true"))) {
+                return;
+            }
+
+            if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+                e.preventDefault(); // Stop standard browser scrolling
+
+                const step = e.shiftKey ? 5 : 1; // shift moves by 5%, regular by 1%
+
+                if (state.selectedElementId === "barcode") {
+                    if (e.key === "ArrowLeft") state.barcodeX = Math.max(0, state.barcodeX - step);
+                    if (e.key === "ArrowRight") state.barcodeX = Math.min(100 - state.barcodeWidth, state.barcodeX + step);
+                    if (e.key === "ArrowUp") state.barcodeY = Math.max(0, state.barcodeY - step);
+                    if (e.key === "ArrowDown") state.barcodeY = Math.min(100 - 15, state.barcodeY + step);
+
+                    if (elements.barcodeOffsetY) {
+                        elements.barcodeOffsetY.value = Math.round(state.barcodeY);
+                    }
+                } else {
+                    const field = state.textFields.find(f => f.id === state.selectedElementId);
+                    if (field) {
+                        if (e.key === "ArrowLeft") field.x = Math.max(0, field.x - step);
+                        if (e.key === "ArrowRight") field.x = Math.min(100 - field.width, field.x + step);
+                        if (e.key === "ArrowUp") field.y = Math.max(0, field.y - step);
+                        if (e.key === "ArrowDown") field.y = Math.min(100 - 5, field.y + step);
+                    }
+                }
+
+                renderActivePreview();
+            }
+        });
+
+        // Viewport click clears selection
+        elements.viewport.addEventListener("mousedown", (e) => {
+            if (e.target === elements.viewport) {
+                state.selectedElementId = null;
+                renderActivePreview();
+            }
+        });
+    }
+
+    // Contextual Sidebar Focus Sync
+    function syncSidebarSelection(id) {
+        // 1. Force Design Tab active
+        const designTabBtn = document.querySelector(".tab-btn[data-tab='design']");
+        if (designTabBtn && !designTabBtn.classList.contains("active")) {
+            designTabBtn.click();
+        }
+
+        if (id === "barcode") {
+            // Collapse text fields in sidebar
+            state.textFields.forEach(f => f.collapsed = true);
+            renderTextFieldsSidebar();
+
+            // Locate Barcode Group in sidebar
+            const barcodeGroup = document.querySelector(".control-group:first-child");
+            if (barcodeGroup) {
+                barcodeGroup.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                
+                // Add glowing highlight effect
+                barcodeGroup.style.borderColor = "var(--accent-color)";
+                barcodeGroup.style.boxShadow = "0 0 10px rgba(var(--accent-rgb), 0.2)";
+                setTimeout(() => {
+                    barcodeGroup.style.borderColor = "";
+                    barcodeGroup.style.boxShadow = "";
+                }, 800);
+            }
+        } else {
+            // Expand ONLY the clicked dynamic field, collapse others
+            state.textFields.forEach(f => {
+                f.collapsed = (f.id !== id);
+            });
+            
+            renderTextFieldsSidebar();
+
+            // Find sidebar element matching data-id
+            setTimeout(() => {
+                const sidebarCard = elements.dynamicFieldsList.querySelector(`.dynamic-field-card .field-card-header[data-id="${id}"]`);
+                if (sidebarCard) {
+                    const fullCard = sidebarCard.parentElement;
+                    fullCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                    
+                    fullCard.style.borderColor = "var(--accent-color)";
+                    fullCard.style.boxShadow = "0 0 10px rgba(var(--accent-rgb), 0.2)";
+                    setTimeout(() => {
+                        fullCard.style.borderColor = "";
+                        fullCard.style.boxShadow = "";
+                    }, 800);
+                }
+            }, 50); // tiny delay to let DOM render complete
+        }
+    }
+
+    // ==========================================================================
+    // SIDEBAR DYNAMIC TEXT FIELDS SYSTEM
+    // ==========================================================================
+
+    function renderTextFieldsSidebar() {
+        elements.dynamicFieldsList.innerHTML = "";
+
+        state.textFields.forEach((field, index) => {
+            const card = document.createElement("div");
+            card.className = "dynamic-field-card";
+            
+            card.innerHTML = `
+                <div class="field-card-header" data-id="${field.id}">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" style="transform: ${field.collapsed ? 'rotate(-90deg)' : 'rotate(0deg)'}; transition: transform 0.15s ease;"><polyline points="6 9 12 15 18 9"/></svg>
+                        <span>${field.name} (${field.position === 'above' ? 'Header' : 'Footer'})</span>
+                    </div>
+                    <div class="field-card-header-actions">
+                        <label class="switch" title="Show/Hide this field">
+                            <input type="checkbox" class="field-toggle-enable" data-id="${field.id}" ${field.enabled ? 'checked' : ''}>
+                            <span class="slider"></span>
+                        </label>
+                        <!-- Only allow deleting custom fields -->
+                        ${field.id !== 'header' && field.id !== 'footer' ? `
+                            <button class="btn-delete-field" data-id="${field.id}" title="Delete Field">
+                                &times;
+                            </button>
+                        ` : ''}
+                    </div>
+                </div>
+                
+                <div class="field-card-body ${field.collapsed ? 'collapsed' : ''}">
+                    <div class="form-field">
+                        <label>Default Content Text</label>
+                        <input type="text" class="field-input-content" data-id="${field.id}" value="${field.content}">
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-field">
+                            <label>Label Name</label>
+                            <input type="text" class="field-input-name" data-id="${field.id}" value="${field.name}">
+                        </div>
+                        <div class="form-field">
+                            <label>Placement Position</label>
+                            <select class="field-select-position" data-id="${field.id}">
+                                <option value="above" ${field.position === 'above' ? 'selected' : ''}>Above Barcode (Header)</option>
+                                <option value="below" ${field.position === 'below' ? 'selected' : ''}>Below Barcode (Footer)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-field">
+                            <label>Font Size (px)</label>
+                            <input type="number" class="field-input-size" data-id="${field.id}" min="6" max="48" value="${field.size}">
+                        </div>
+                        <div class="form-field">
+                            <label>Weight</label>
+                            <select class="field-select-weight" data-id="${field.id}">
+                                <option value="300" ${field.weight === '300' ? 'selected' : ''}>Light</option>
+                                <option value="400" ${field.weight === '400' ? 'selected' : ''}>Regular</option>
+                                <option value="600" ${field.weight === '600' ? 'selected' : ''}>Semibold</option>
+                                <option value="800" ${field.weight === '800' ? 'selected' : ''}>Bold</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-field">
+                            <label>Align</label>
+                            <select class="field-select-align" data-id="${field.id}">
+                                <option value="left" ${field.align === 'left' ? 'selected' : ''}>Left</option>
+                                <option value="center" ${field.align === 'center' ? 'selected' : ''}>Center</option>
+                                <option value="right" ${field.align === 'right' ? 'selected' : ''}>Right</option>
+                            </select>
+                        </div>
+                        <div class="form-field">
+                            <label>Outer Margin (px)</label>
+                            <input type="number" class="field-input-spacing" data-id="${field.id}" min="0" max="40" value="${field.spacing}">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-field" style="grid-column: span 2;">
+                            <label>Vertical Offset (Shift px) (Up/Down)</label>
+                            <input type="number" class="field-input-offset" data-id="${field.id}" value="${field.offsetY || 0}" placeholder="e.g. -5 or 10">
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // Accordion Toggle
+            card.querySelector(".field-card-header").addEventListener("click", (e) => {
+                // Ignore if clicked switch or delete button
+                if (e.target.closest(".switch") || e.target.closest(".btn-delete-field")) return;
+                
+                field.collapsed = !field.collapsed;
+                renderTextFieldsSidebar();
+            });
+
+            // Delete Event
+            const deleteBtn = card.querySelector(".btn-delete-field");
+            if (deleteBtn) {
+                deleteBtn.addEventListener("click", () => {
+                    deleteTextField(field.id);
+                });
+            }
+
+            // Bind Field events
+            card.querySelector(".field-toggle-enable").addEventListener("change", (e) => {
+                field.enabled = e.target.checked;
+                renderActivePreview();
+                updateBatchTable();
+            });
+
+            card.querySelector(".field-input-content").addEventListener("input", (e) => {
+                const val = e.target.value;
+                field.content = val;
+                if (state.workspaceMode === "batch" && state.selectedItemId > 0) {
+                    updateActiveItemProperty(field.id, val);
+                }
+                renderActivePreview();
+            });
+
+            card.querySelector(".field-input-name").addEventListener("input", (e) => {
+                field.name = e.target.value;
+                // debounce naming headers
+                clearTimeout(this.nameTimeout);
+                this.nameTimeout = setTimeout(() => {
+                    renderTextFieldsSidebar();
+                    updateBatchTable();
+                }, 750);
+            });
+
+            card.querySelector(".field-select-position").addEventListener("change", (e) => {
+                field.position = e.target.value;
+                renderTextFieldsSidebar();
+                renderActivePreview();
+            });
+
+            card.querySelector(".field-input-size").addEventListener("input", (e) => {
+                field.size = parseInt(e.target.value) || 12;
+                renderActivePreview();
+            });
+
+            card.querySelector(".field-select-weight").addEventListener("change", (e) => {
+                field.weight = e.target.value;
+                renderActivePreview();
+            });
+
+            card.querySelector(".field-select-align").addEventListener("change", (e) => {
+                field.align = e.target.value;
+                renderActivePreview();
+            });
+
+            card.querySelector(".field-input-spacing").addEventListener("input", (e) => {
+                field.spacing = parseInt(e.target.value) || 0;
+                renderActivePreview();
+            });
+
+            card.querySelector(".field-input-offset").addEventListener("input", (e) => {
+                field.offsetY = parseInt(e.target.value) || 0;
+                renderActivePreview();
+            });
+
+            elements.dynamicFieldsList.appendChild(card);
+        });
+
+        // Sync batch spreadsheet manual sidebar fields
+        renderManualEntryFields();
+    }
+
+    function deleteTextField(id) {
+        state.textFields = state.textFields.filter(f => f.id !== id);
+        
+        // Remove from overrides database in batch items
+        state.batchItems.forEach(item => {
+            if (item.overrides && item.overrides[id] !== undefined) {
+                delete item.overrides[id];
+            }
+        });
+        
+        renderTextFieldsSidebar();
+        renderActivePreview();
+        updateBatchTable();
+    }
+
+    function renderManualEntryFields() {
+        elements.manualDynamicFields.innerHTML = "";
+        
+        state.textFields.forEach(field => {
+            if (!field.enabled) return;
+            
+            const fieldDiv = document.createElement("div");
+            fieldDiv.className = "form-field";
+            fieldDiv.innerHTML = `
+                <label for="manual-field-${field.id}">${field.name}</label>
+                <input type="text" id="manual-field-${field.id}" placeholder="e.g. ${field.content}">
+            `;
+            elements.manualDynamicFields.appendChild(fieldDiv);
+        });
+    }
+
+    function renderSequenceModalFields() {
+        elements.seqDynamicFields.innerHTML = "";
+        
+        state.textFields.forEach(field => {
+            if (!field.enabled) return;
+            
+            const row = document.createElement("div");
+            row.className = "form-row";
+            row.innerHTML = `
+                <div class="form-field" style="grid-column: span 2;">
+                    <label for="seq-field-${field.id}">Value for "${field.name}"</label>
+                    <input type="text" id="seq-field-${field.id}" value="${field.content}">
+                </div>
+            `;
+            elements.seqDynamicFields.appendChild(row);
+        });
+    }
+
+    // ==========================================================================
+    // RENDER CONTROLLER (LIVE VISUAL CANVAS & RULERS)
+    // ==========================================================================
+
+    function renderActivePreview() {
+        // Calculate physical screen sizes in pixels
+        let scaleFactor = PX_PER_MM;
+        if (state.unit === "in") scaleFactor = PX_PER_INCH;
+        if (state.unit === "px") scaleFactor = 1.0;
+
+        const wPx = state.width * scaleFactor;
+        const hPx = state.height * scaleFactor;
+
+        // Apply physical card styles
+        elements.labelCard.style.width = `${wPx}px`;
+        elements.labelCard.style.height = `${hPx}px`;
+        elements.labelCard.style.padding = `${state.padding}px`;
+        elements.labelCard.style.borderRadius = `${state.radius}px`;
+        elements.labelCard.style.backgroundColor = state.labelBg;
+        
+        // Label border
+        if (state.borderStyle === "none") {
+            elements.labelCard.style.border = "none";
+        } else {
+            elements.labelCard.style.border = `1px ${state.borderStyle} #cccccc`;
+        }
+
+        // Position the Barcode Container absolutely
+        const bContainer = document.getElementById("barcode-container-el");
+        if (bContainer) {
+            bContainer.style.left = `${state.barcodeX}%`;
+            bContainer.style.top = `${state.barcodeY}%`;
+            bContainer.style.width = `${state.barcodeWidth}%`;
+
+            // Clear any old resize handle
+            const oldHandle = bContainer.querySelector(".resize-handle");
+            if (oldHandle) oldHandle.remove();
+
+            if (state.selectedElementId === "barcode") {
+                bContainer.classList.add("selected");
+                const handle = document.createElement("div");
+                handle.className = "resize-handle";
+                bContainer.appendChild(handle);
+            } else {
+                bContainer.classList.remove("selected");
+            }
+        }
+
+        // Clean previous absolute text divs in designer card
+        elements.labelCard.querySelectorAll(".label-field").forEach(el => el.remove());
+
+        // Gather text values (from batch override if in Batch mode, else global)
+        let activeItem = null;
+        if (state.workspaceMode === "batch" && state.selectedItemId > 0) {
+            activeItem = state.batchItems.find(i => i.id === state.selectedItemId);
+        }
+
+        state.textFields.forEach(field => {
+            if (!field.enabled) return;
+
+            const div = document.createElement("div");
+            div.className = "label-field";
+            div.setAttribute("contenteditable", "false");
+            div.setAttribute("spellcheck", "false");
+            div.setAttribute("data-id", field.id);
+            
+            // Value override
+            const valueContent = (activeItem && activeItem.overrides && activeItem.overrides[field.id] !== undefined)
+                ? activeItem.overrides[field.id]
+                : field.content;
+                
+            div.innerText = valueContent;
+            
+            // Apply absolute percentage style
+            div.style.left = `${field.x}%`;
+            div.style.top = `${field.y}%`;
+            div.style.width = `${field.width}%`;
+            
+            // Apply inline custom styles
+            div.style.fontSize = `${field.size}px`;
+            div.style.fontWeight = field.weight;
+            div.style.textAlign = field.align;
+
+            // Highlight and append resize handle if selected
+            if (state.selectedElementId === field.id) {
+                div.classList.add("selected");
+                const handle = document.createElement("div");
+                handle.className = "resize-handle";
+                handle.setAttribute("contenteditable", "false");
+                div.appendChild(handle);
+            }
+            
+            // Append directly inside card
+            elements.labelCard.appendChild(div);
+
+            // Double click to edit inline
+            div.addEventListener("dblclick", () => {
+                div.setAttribute("contenteditable", "true");
+                div.focus();
+                // Select all text inside
+                document.execCommand('selectAll', false, null);
+            });
+
+            div.addEventListener("blur", () => {
+                div.setAttribute("contenteditable", "false");
+                // Ensure layout update and sync on blur
+                let textVal = div.innerText;
+                // If it ends with extra newline from contenteditable blur, remove it
+                if (textVal.endsWith("\n")) {
+                    textVal = textVal.slice(0, -1);
+                }
+                field.content = textVal;
+                
+                const sidebarInput = elements.dynamicFieldsList.querySelector(`.field-input-content[data-id="${field.id}"]`);
+                if (sidebarInput) sidebarInput.value = textVal;
+                
+                if (state.workspaceMode === "batch" && state.selectedItemId > 0) {
+                    updateActiveItemProperty(field.id, textVal);
+                }
+            });
+
+            // Bind inline live editing
+            div.addEventListener("input", (e) => {
+                let textVal = e.target.innerText;
+                if (textVal.endsWith("\n")) {
+                    textVal = textVal.slice(0, -1);
+                }
+                field.content = textVal;
+                
+                // Sync to sidebar input element
+                const sidebarInput = elements.dynamicFieldsList.querySelector(`.field-input-content[data-id="${field.id}"]`);
+                if (sidebarInput) sidebarInput.value = textVal;
+                
+                if (state.workspaceMode === "batch" && state.selectedItemId > 0) {
+                    updateActiveItemProperty(field.id, textVal);
+                }
+            });
+        });
+
+        // Draw Barcode SVG itself inside card
+        try {
+            const activeVal = (activeItem) ? activeItem.barcode : state.barcodeValue;
+            
+            if (!activeVal) {
+                showBarcodeError("No Barcode Data entered");
+            } else {
+                elements.barcodeErrorMsg.classList.add("hidden");
+                elements.barcodeElement.style.display = "block";
+                
+                JsBarcode("#barcode-element", activeVal, {
+                    format: state.symbology,
+                    width: state.barWidth,
+                    height: state.barHeight,
+                    displayValue: state.showText,
+                    fontSize: state.textSize,
+                    font: "monospace",
+                    lineColor: state.barcodeColor,
+                    background: state.barcodeBg,
+                    margin: 0
+                });
+            }
+        } catch (error) {
+            console.error("Barcode drawing exception", error);
+            showBarcodeError(error.message || "Invalid syntax format for format");
+        }
+
+        elements.labelDimDisplay.textContent = `Physical Dimensions: ${state.width}${state.unit} x ${state.height}${state.unit}`;
+        
+        updateRulers(wPx, hPx);
+        updateZoom();
+    }
+
+    function showBarcodeError(msg) {
+        elements.barcodeElement.style.display = "none";
+        elements.barcodeErrorMsg.classList.remove("hidden");
+        elements.barcodeErrorMsg.textContent = msg;
+    }
+
+    function updateZoom() {
+        elements.labelWrapper.style.transform = `scale(${state.zoom / 100})`;
+        elements.zoomIndicator.textContent = `${state.zoom}%`;
+        elements.dpiScaleDisplay.textContent = `Viewport DPI Scale: ${state.zoom}%`;
+    }
+
+    function fitCanvasToScreen() {
+        const viewWidth = elements.viewport.clientWidth - 80;
+        const viewHeight = elements.viewport.clientHeight - 80;
+
+        let scaleFactor = PX_PER_MM;
+        if (state.unit === "in") scaleFactor = PX_PER_INCH;
+        if (state.unit === "px") scaleFactor = 1.0;
+
+        const wPx = state.width * scaleFactor;
+        const hPx = state.height * scaleFactor;
+
+        const scaleX = viewWidth / wPx;
+        const scaleY = viewHeight / hPx;
+        const bestScale = Math.floor(Math.min(scaleX, scaleY) * 100);
+
+        state.zoom = Math.max(25, Math.min(300, bestScale));
+        updateZoom();
+    }
+
+    // CAD engineering ruler builder
+    function updateRulers(wPx, hPx) {
+        elements.rulerH.innerHTML = "";
+        elements.rulerV.innerHTML = "";
+
+        let scaleFactor = PX_PER_MM;
+        if (state.unit === "in") scaleFactor = PX_PER_INCH;
+        if (state.unit === "px") scaleFactor = 1.0;
+
+        const cardRect = elements.labelCard.getBoundingClientRect();
+        const viewportRect = elements.viewport.getBoundingClientRect();
+
+        const offsetLeft = cardRect.left - viewportRect.left + elements.viewport.scrollLeft;
+        const offsetTop = cardRect.top - viewportRect.top + elements.viewport.scrollTop;
+
+        const unitStep = state.unit === "in" ? 0.5 : 5;
+        const unitLabelStep = state.unit === "in" ? 1.0 : 10;
+        
+        elements.rulerH.style.left = `${offsetLeft}px`;
+        elements.rulerH.style.width = `${wPx}px`;
+
+        for (let u = 0; u <= state.width; u += unitStep) {
+            const pos = u * scaleFactor;
+            if (pos > wPx) break;
+
+            const isLabeled = u % unitLabelStep === 0;
+            const tick = document.createElement("div");
+            tick.style.position = "absolute";
+            tick.style.left = `${pos}px`;
+            tick.style.bottom = "0";
+            tick.style.width = "1px";
+            tick.style.height = isLabeled ? "10px" : "5px";
+            tick.style.borderLeft = "1px solid var(--text-secondary)";
+            
+            if (isLabeled) {
+                const label = document.createElement("span");
+                label.style.position = "absolute";
+                label.style.left = `${pos + 3}px`;
+                label.style.top = "0";
+                label.style.fontSize = "8px";
+                label.textContent = `${u}${state.unit}`;
+                elements.rulerH.appendChild(label);
+            }
+            elements.rulerH.appendChild(tick);
+        }
+
+        elements.rulerV.style.top = `${offsetTop}px`;
+        elements.rulerV.style.height = `${hPx}px`;
+
+        for (let u = 0; u <= state.height; u += unitStep) {
+            const pos = u * scaleFactor;
+            if (pos > hPx) break;
+
+            const isLabeled = u % unitLabelStep === 0;
+            const tick = document.createElement("div");
+            tick.style.position = "absolute";
+            tick.style.top = `${pos}px`;
+            tick.style.right = "0";
+            tick.style.height = "1px";
+            tick.style.width = isLabeled ? "10px" : "5px";
+            tick.style.borderTop = "1px solid var(--text-secondary)";
+            
+            if (isLabeled) {
+                const label = document.createElement("span");
+                label.style.position = "absolute";
+                label.style.top = `${pos + 1}px`;
+                label.style.left = "2px";
+                label.style.fontSize = "8px";
+                label.textContent = `${u}`;
+                elements.rulerV.appendChild(label);
+            }
+            elements.rulerV.appendChild(tick);
+        }
+    }
+
+    // ==========================================================================
+    // SPREADSHEET MATRIX DATA CONTROLLER
+    // ==========================================================================
+
+    function updateBatchTable() {
+        if (state.workspaceMode !== "batch") return;
+
+        elements.batchCount.textContent = state.batchItems.length;
+        
+        // 1. Render dynamic Table Headers
+        elements.batchTableHead.innerHTML = "";
+        const headerRow = document.createElement("tr");
+        
+        let headersHTML = `
+            <th width="40"><input type="checkbox" id="check-all-rows" checked></th>
+            <th width="50">ID</th>
+            <th>Barcode Data</th>
+        `;
+
+        // Add headers dynamically for each enabled custom field
+        state.textFields.forEach(field => {
+            if (field.enabled) {
+                headersHTML += `<th>${field.name} (Value)</th>`;
+            }
+        });
+
+        headersHTML += `<th width="60">Delete</th>`;
+        headerRow.innerHTML = headersHTML;
+        elements.batchTableHead.appendChild(headerRow);
+
+        // Check All listener re-bind
+        const chkAll = document.getElementById("check-all-rows");
+        if (chkAll) {
+            chkAll.checked = state.batchItems.every(i => i.checked);
+            chkAll.addEventListener("change", (e) => {
+                const isChecked = e.target.checked;
+                state.batchItems.forEach(item => item.checked = isChecked);
+                updateBatchTable();
+            });
+        }
+
+        // 2. Render Table Body Rows
+        elements.batchTableBody.innerHTML = "";
+
+        if (state.batchItems.length === 0) {
+            const row = document.createElement("tr");
+            const colspanCount = 4 + state.textFields.filter(f => f.enabled).length;
+            row.innerHTML = `<td colspan="${colspanCount}" style="text-align: center; color: var(--text-secondary); padding: 24px;">No items loaded. Use quick inserter or Import a CSV file.</td>`;
+            elements.batchTableBody.appendChild(row);
+            return;
+        }
+
+        state.batchItems.forEach((item) => {
+            const row = document.createElement("tr");
+            row.id = `row-item-${item.id}`;
+            if (item.id === state.selectedItemId) {
+                row.classList.add("selected");
+            }
+
+            let rowHTML = `
+                <td><input type="checkbox" class="row-checkbox" data-id="${item.id}" ${item.checked ? 'checked' : ''}></td>
+                <td>${item.id}</td>
+                <td><input type="text" class="row-edit-input" data-field="barcode" data-id="${item.id}" value="${item.barcode}"></td>
+            `;
+
+            // Dynamic field cells
+            state.textFields.forEach(field => {
+                if (field.enabled) {
+                    const value = (item.overrides && item.overrides[field.id] !== undefined)
+                        ? item.overrides[field.id]
+                        : field.content;
+                    rowHTML += `<td><input type="text" class="row-edit-input" data-field="${field.id}" data-id="${item.id}" value="${value}"></td>`;
+                }
+            });
+
+            rowHTML += `
+                <td>
+                    <button class="btn-action-delete" data-id="${item.id}" title="Delete Row">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+                    </button>
+                </td>
+            `;
+
+            row.innerHTML = rowHTML;
+
+            // Row click triggers visual editor focus
+            row.addEventListener("click", (e) => {
+                if (e.target.tagName !== "INPUT" && e.target.tagName !== "BUTTON" && !e.target.closest("button") && !e.target.closest(".row-checkbox")) {
+                    selectBatchItem(item.id);
+                }
+            });
+
+            elements.batchTableBody.appendChild(row);
+        });
+
+        // Wire checkbox states
+        elements.batchTableBody.querySelectorAll(".row-checkbox").forEach(chk => {
+            chk.addEventListener("change", (e) => {
+                const id = parseInt(e.target.getAttribute("data-id"));
+                const item = state.batchItems.find(i => i.id === id);
+                if (item) item.checked = e.target.checked;
+                
+                const allChecked = state.batchItems.every(i => i.checked);
+                const mainChk = document.getElementById("check-all-rows");
+                if (mainChk) mainChk.checked = allChecked;
+            });
+        });
+
+        // Wire real-time spreadsheet typing
+        elements.batchTableBody.querySelectorAll(".row-edit-input").forEach(inp => {
+            inp.addEventListener("input", (e) => {
+                const id = parseInt(e.target.getAttribute("data-id"));
+                const fieldId = e.target.getAttribute("data-field");
+                const val = e.target.value;
+                const item = state.batchItems.find(i => i.id === id);
+                
+                if (item) {
+                    if (fieldId === 'barcode') {
+                        item.barcode = val;
+                        if (id === state.selectedItemId) {
+                            state.barcodeValue = val;
+                            elements.barcodeValueInput.value = val;
+                            debouncedRender();
+                        }
+                    } else {
+                        if (!item.overrides) item.overrides = {};
+                        item.overrides[fieldId] = val;
+                        
+                        if (id === state.selectedItemId) {
+                            const field = state.textFields.find(f => f.id === fieldId);
+                            if (field) {
+                                // Sync back to sidebar panel
+                                const sidebarInput = elements.dynamicFieldsList.querySelector(`.field-input-content[data-id="${fieldId}"]`);
+                                if (sidebarInput) sidebarInput.value = val;
+                            }
+                            debouncedRender();
+                        }
+                    }
+                }
+            });
+        });
+
+        // Wire delete row buttons
+        elements.batchTableBody.querySelectorAll(".btn-action-delete").forEach(btn => {
+            btn.addEventListener("click", (e) => {
+                const id = parseInt(btn.getAttribute("data-id"));
+                deleteBatchItem(id);
+            });
+        });
+    }
+
+    function selectBatchItem(id) {
+        state.selectedItemId = id;
+        
+        elements.batchTableBody.querySelectorAll("tr").forEach(tr => tr.classList.remove("selected"));
+        const row = document.getElementById(`row-item-${id}`);
+        if (row) row.classList.add("selected");
+        
+        const item = state.batchItems.find(i => i.id === id);
+        if (item) {
+            state.barcodeValue = item.barcode;
+            elements.barcodeValueInput.value = item.barcode;
+            
+            // Sync all dynamic fields sidebar inputs with the row values
+            state.textFields.forEach(field => {
+                const value = (item.overrides && item.overrides[field.id] !== undefined)
+                    ? item.overrides[field.id]
+                    : field.content;
+                
+                const sidebarInput = elements.dynamicFieldsList.querySelector(`.field-input-content[data-id="${field.id}"]`);
+                if (sidebarInput) sidebarInput.value = value;
+            });
+            
+            renderActivePreview();
+        }
+    }
+
+    function updateActiveItemProperty(prop, value) {
+        if (state.selectedItemId > 0) {
+            const item = state.batchItems.find(i => i.id === state.selectedItemId);
+            if (item) {
+                if (prop === 'barcode') {
+                    item.barcode = value;
+                } else {
+                    if (!item.overrides) item.overrides = {};
+                    item.overrides[prop] = value;
+                }
+                
+                // Live update cells
+                const row = document.getElementById(`row-item-${state.selectedItemId}`);
+                if (row) {
+                    const input = row.querySelector(`input[data-field="${prop}"]`);
+                    if (input) input.value = value;
+                }
+            }
+        }
+    }
+
+    function deleteBatchItem(id) {
+        state.batchItems = state.batchItems.filter(i => i.id !== id);
+        updateBatchTable();
+        
+        if (state.selectedItemId === id) {
+            if (state.batchItems.length > 0) {
+                selectBatchItem(state.batchItems[0].id);
+            } else {
+                state.selectedItemId = 0;
+                renderActivePreview();
+            }
+        }
+    }
+
+    // Debounce rendering
+    let renderTimeout;
+    function debouncedRender() {
+        clearTimeout(renderTimeout);
+        renderTimeout = setTimeout(renderActivePreview, 10);
+    }
+
+    // ==========================================================================
+    // CSV & INCREMENTAL DATA GENERATORS
+    // ==========================================================================
+
+    function generateSequenceData() {
+        const prefix = elements.seqPrefix.value;
+        const suffix = elements.seqSuffix.value;
+        const start = parseInt(elements.seqStart.value) || 0;
+        const digits = parseInt(elements.seqDigits.value) || 4;
+        const count = parseInt(elements.seqCount.value) || 1;
+        const step = parseInt(elements.seqStep.value) || 1;
+        
+        // Grab values for dynamic fields
+        const overrides = {};
+        state.textFields.forEach(field => {
+            if (field.enabled) {
+                const inputEl = document.getElementById(`seq-field-${field.id}`);
+                overrides[field.id] = inputEl ? inputEl.value : field.content;
+            }
+        });
+        
+        const startingId = state.batchItems.length > 0 ? Math.max(...state.batchItems.map(i => i.id)) + 1 : 1;
+        
+        const newItems = [];
+        for (let i = 0; i < count; i++) {
+            const num = start + (i * step);
+            const paddedNum = num.toString().padStart(digits, "0");
+            const barCodeVal = `${prefix}${paddedNum}${suffix}`;
+            
+            // copy overrides object
+            const itemOverrides = Object.assign({}, overrides);
+            
+            newItems.push({
+                id: startingId + i,
+                barcode: barCodeVal,
+                overrides: itemOverrides,
+                checked: true
+            });
+        }
+        
+        state.batchItems.push(...newItems);
+        updateBatchTable();
+        
+        if (newItems.length > 0) {
+            selectBatchItem(newItems[0].id);
+        }
+    }
+
+    function handleCSVFile(file) {
+        const reader = new FileReader();
+        reader.onload = function (e) {
+            const text = e.target.result;
+            parseCSVText(text);
+        };
+        reader.readAsText(file);
+    }
+
+    function parseCSVText(text) {
+        const lines = text.split(/\r\n|\n/);
+        if (lines.length === 0) return;
+
+        const importedRows = [];
+        const startId = state.batchItems.length > 0 ? Math.max(...state.batchItems.map(i => i.id)) + 1 : 1;
+        
+        // Map active fields in order
+        const activeFields = state.textFields.filter(f => f.enabled);
+        
+        let counter = 0;
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i].trim();
+            if (!line) continue;
+            
+            const cols = line.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/);
+            if (cols.length === 0) continue;
+            
+            let barcodeVal = cleanCSVCell(cols[0]);
+            if (!barcodeVal) continue;
+            
+            const overrides = {};
+            // Map subsequent CSV columns to active custom fields in order
+            activeFields.forEach((field, fIdx) => {
+                const colValue = cols.length > (fIdx + 1) ? cleanCSVCell(cols[fIdx + 1]) : "";
+                overrides[field.id] = colValue || field.content;
+            });
+            
+            importedRows.push({
+                id: startId + counter,
+                barcode: barcodeVal,
+                overrides: overrides,
+                checked: true
+            });
+            counter++;
+        }
+        
+        if (importedRows.length > 0) {
+            state.batchItems.push(...importedRows);
+            updateBatchTable();
+            selectBatchItem(importedRows[0].id);
+            alert(`Successfully loaded ${importedRows.length} items from CSV.`);
+        } else {
+            alert("No valid barcode data found. Make sure the first CSV column contains barcode values.");
+        }
+    }
+
+    function cleanCSVCell(val) {
+        if (!val) return "";
+        let clean = val.trim();
+        if (clean.startsWith('"') && clean.endsWith('"')) {
+            clean = clean.slice(1, -1);
+        }
+        return clean.replace(/""/g, '"');
+    }
+
+    // ==========================================================================
+    // DIRECT PRINT SINGLE BARCODE
+    // ==========================================================================
+
+    function printSingleBarcode() {
+        // Bypasses batch matrix table entirely, prints exactly what is on the canvas viewport
+        elements.printOutputContainer.innerHTML = "";
+        
+        const oldStyle = document.getElementById("dynamic-print-styles");
+        if (oldStyle) oldStyle.remove();
+
+        const labelWidthMM = state.unit === "in" ? state.width * 25.4 : state.width;
+        const labelHeightMM = state.unit === "in" ? state.height * 25.4 : state.height;
+
+        const printStyleEl = document.createElement("style");
+        printStyleEl.id = "dynamic-print-styles";
+        
+        // Single roll format
+        const dynamicStyles = `
+            @media print {
+                @page {
+                    size: ${labelWidthMM}mm ${labelHeightMM}mm;
+                    margin: 0;
+                }
+                #print-output-container {
+                    width: ${labelWidthMM}mm;
+                    height: auto;
+                    display: block !important;
+                }
+                .print-label {
+                    width: ${labelWidthMM}mm;
+                    height: ${labelHeightMM}mm;
+                    padding: ${state.padding}px;
+                    border: none !important;
+                    box-sizing: border-box;
+                }
+            }
+        `;
+        printStyleEl.textContent = dynamicStyles;
+        document.head.appendChild(printStyleEl);
+
+        // Dummy item for printing markup
+        const dummyItem = {
+            id: 9999,
+            barcode: state.barcodeValue,
+            overrides: {}
+        };
+        
+        state.textFields.forEach(field => {
+            dummyItem.overrides[field.id] = field.content;
+        });
+
+        const labelDiv = createPrintLabelMarkup(dummyItem);
+        elements.printOutputContainer.appendChild(labelDiv);
+
+        setTimeout(() => {
+            try {
+                JsBarcode("#print-barcode-9999", state.barcodeValue, {
+                    format: state.symbology,
+                    width: state.barWidth,
+                    height: state.barHeight,
+                    displayValue: state.showText,
+                    fontSize: state.textSize,
+                    font: "monospace",
+                    lineColor: state.barcodeColor,
+                    background: "#ffffff",
+                    margin: 0
+                });
+            } catch (e) {
+                console.error("Single barcode print generation failure", e);
+            }
+            
+            window.print();
+        }, 150);
+    }
+
+    // ==========================================================================
+    // ADVANCED BATCH PRINT ENGINE
+    // ==========================================================================
+
+    function prepareAndPrintBatch() {
+        const printItems = state.batchItems.filter(i => i.checked);
+
+        if (printItems.length === 0) {
+            alert("No labels selected for printing. Check rows in the spreadsheet matrix.");
+            return;
+        }
+
+        elements.printOutputContainer.innerHTML = "";
+        
+        const oldStyle = document.getElementById("dynamic-print-styles");
+        if (oldStyle) oldStyle.remove();
+
+        const labelWidthMM = state.unit === "in" ? state.width * 25.4 : state.width;
+        const labelHeightMM = state.unit === "in" ? state.height * 25.4 : state.height;
+
+        const printStyleEl = document.createElement("style");
+        printStyleEl.id = "dynamic-print-styles";
+        
+        let dynamicStyles = "";
+
+        if (state.printMode === "roll") {
+            // SINGLE ROLL PRINTING STYLE SETUP
+            dynamicStyles = `
+                @media print {
+                    @page {
+                        size: ${labelWidthMM}mm ${labelHeightMM}mm;
+                        margin: 0;
+                    }
+                    #print-output-container {
+                        width: ${labelWidthMM}mm;
+                        height: auto;
+                        display: block !important;
+                    }
+                    .print-label {
+                        width: ${labelWidthMM}mm;
+                        height: ${labelHeightMM}mm;
+                        padding: ${state.padding}px;
+                        border: none !important;
+                        box-sizing: border-box;
+                    }
+                }
+            `;
+            
+            printItems.forEach(item => {
+                const labelDiv = createPrintLabelMarkup(item);
+                elements.printOutputContainer.appendChild(labelDiv);
+            });
+            
+        } else {
+            // MULTI-LABEL GRID SHEET STYLE SETUP (A4 template bounds)
+            const sheetWidthMM = 210;
+            const sheetHeightMM = 297;
+            
+            const labelsPerPage = state.gridCols * state.gridRows;
+            const totalPages = Math.ceil(printItems.length / labelsPerPage);
+
+            dynamicStyles = `
+                @media print {
+                    @page {
+                        size: A4 portrait;
+                        margin: 0;
+                    }
+                    #print-output-container {
+                        width: ${sheetWidthMM}mm;
+                        height: auto;
+                        display: block !important;
+                        padding: 0 !important;
+                        margin: 0 !important;
+                    }
+                    .print-sheet {
+                        width: ${sheetWidthMM}mm;
+                        height: ${sheetHeightMM}mm;
+                        padding-top: ${state.gridMarginTop}mm;
+                        padding-left: ${state.gridMarginLeft}mm;
+                        display: grid !important;
+                        grid-template-columns: repeat(${state.gridCols}, ${labelWidthMM}mm);
+                        grid-template-rows: repeat(${state.gridRows}, ${labelHeightMM}mm);
+                        column-gap: ${state.gridGapX}mm;
+                        row-gap: ${state.gridGapY}mm;
+                        box-sizing: border-box;
+                        page-break-after: always;
+                    }
+                    .print-label-cell {
+                        width: ${labelWidthMM}mm;
+                        height: ${labelHeightMM}mm;
+                        padding: ${state.padding}px;
+                        box-sizing: border-box;
+                    }
+                }
+            `;
+
+            let itemIndex = 0;
+            for (let page = 0; page < totalPages; page++) {
+                const sheetDiv = document.createElement("div");
+                sheetDiv.className = "print-sheet";
+                
+                for (let cell = 0; cell < labelsPerPage; cell++) {
+                    const cellDiv = document.createElement("div");
+                    cellDiv.className = "print-label-cell";
+                    
+                    if (state.gridShowCutLines) {
+                        cellDiv.classList.add("grid-cut-borders");
+                    }
+                    
+                    if (itemIndex < printItems.length) {
+                        const item = printItems[itemIndex];
+                        populateLabelCell(cellDiv, item);
+                        itemIndex++;
+                    } else {
+                        cellDiv.style.opacity = "0";
+                    }
+                    sheetDiv.appendChild(cellDiv);
+                }
+                elements.printOutputContainer.appendChild(sheetDiv);
+            }
+        }
+
+        printStyleEl.textContent = dynamicStyles;
+        document.head.appendChild(printStyleEl);
+
+        setTimeout(() => {
+            printItems.forEach(item => {
+                const svgId = `#print-barcode-${item.id}`;
+                try {
+                    JsBarcode(svgId, item.barcode, {
+                        format: state.symbology,
+                        width: state.barWidth,
+                        height: state.barHeight,
+                        displayValue: state.showText,
+                        fontSize: state.textSize,
+                        font: "monospace",
+                        lineColor: state.barcodeColor,
+                        background: "#ffffff",
+                        margin: 0
+                    });
+                } catch (e) {
+                    console.error("Barcode print batch generation failure", e);
+                }
+            });
+
+            window.print();
+        }, 150);
+    }
+
+    function createPrintLabelMarkup(item) {
+        const div = document.createElement("div");
+        div.className = "print-label";
+        div.style.backgroundColor = "#ffffff";
+        div.style.color = "#000000";
+        
+        populateLabelCell(div, item);
+        return div;
+    }
+
+    function populateLabelCell(el, item) {
+        el.style.position = "relative";
+
+        // Position the Barcode Container absolutely
+        const bWrap = document.createElement("div");
+        bWrap.className = "print-barcode-wrapper";
+        bWrap.style.position = "absolute";
+        bWrap.style.left = `${state.barcodeX}%`;
+        bWrap.style.top = `${state.barcodeY}%`;
+        bWrap.style.width = `${state.barcodeWidth}%`;
+        
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.id = `print-barcode-${item.id}`;
+        
+        bWrap.appendChild(svg);
+        el.appendChild(bWrap);
+
+        // Position each enabled text field absolutely
+        state.textFields.forEach(field => {
+            if (!field.enabled) return;
+
+            const f = document.createElement("div");
+            f.className = "print-label-field";
+            f.style.position = "absolute";
+            
+            const value = (item.overrides && item.overrides[field.id] !== undefined)
+                ? item.overrides[field.id]
+                : field.content;
+            
+            f.innerText = value;
+            f.style.fontSize = `${field.size}px`;
+            f.style.fontWeight = field.weight;
+            f.style.textAlign = field.align;
+            
+            // Apply coordinates matching visual canvas
+            f.style.left = `${field.x}%`;
+            f.style.top = `${field.y}%`;
+            f.style.width = `${field.width}%`;
+            
+            el.appendChild(f);
+        });
+    }
+
+    // ==========================================================================
+    // UTILITIES & DATA BINDING HELPERS
+    // ==========================================================================
+
+    function syncInputsFromState() {
+        elements.barcodeValueInput.value = state.barcodeValue;
+        elements.barcodeSymbology.value = state.symbology;
+        elements.barcodeBarWidth.value = state.barWidth;
+        elements.barcodeBarHeight.value = state.barHeight;
+        elements.barcodeShowNumber.checked = state.showText;
+        elements.barcodeTextSize.value = state.textSize;
+        elements.barcodeColor.value = state.barcodeColor;
+        elements.barcodeColorHex.textContent = state.barcodeColor;
+        elements.barcodeBg.value = state.barcodeBg;
+        elements.barcodeBgHex.textContent = state.barcodeBg;
+        elements.barcodeOffsetY.value = state.barcodeY;
+
+        elements.labelUnit.value = state.unit;
+        elements.labelWidth.value = state.width;
+        elements.labelHeight.value = state.height;
+        elements.labelPadding.value = state.padding;
+        elements.labelRadius.value = state.radius;
+        elements.cardBg.value = state.labelBg;
+        elements.cardBgHex.textContent = state.labelBg;
+        elements.cardBorderShow.value = state.borderStyle;
+
+        elements.printMode.value = state.printMode;
+        elements.gridCols.value = state.gridCols;
+        elements.gridRows.value = state.gridRows;
+        elements.gridGapX.value = state.gridGapX;
+        elements.gridGapY.value = state.gridGapY;
+        elements.gridMarginTop.value = state.gridMarginTop;
+        elements.gridMarginLeft.value = state.gridMarginLeft;
+        elements.gridShowCutLines.checked = state.gridShowCutLines;
+    }
+
+    function bindInput(element, stateProp, type = 'string', callback = null) {
+        element.addEventListener("input", (e) => {
+            let val = e.target.value;
+            if (type === 'number') {
+                val = parseFloat(val) || 0;
+            } else if (type === 'boolean') {
+                val = val === 'true';
+            }
+            state[stateProp] = val;
+            if (callback) callback(val);
+        });
+    }
+
+    function bindInputHexColor(pickerEl, hexTextEl, stateProp, callback = null) {
+        pickerEl.addEventListener("input", (e) => {
+            const val = e.target.value;
+            hexTextEl.textContent = val.toUpperCase();
+            state[stateProp] = val;
+            if (callback) callback(val);
+        });
+    }
+
+    function parsePreset(presetVal) {
+        if (presetVal === "70x30") return [70.0, 30.0, "mm"];
+        if (presetVal === "50x25") return [50.0, 25.0, "mm"];
+        if (presetVal === "100x50") return [100.0, 50.0, "mm"];
+        if (presetVal === "100x150") return [100.0, 150.0, "mm"];
+        if (presetVal === "1.5x1") return [1.5, 1.0, "in"];
+        if (presetVal === "3x2") return [3.0, 2.0, "in"];
+        return [70.0, 30.0, "mm"];
+    }
+
+    function adjustDimensionsForUnitChange() {
+        const prevUnit = state.unit === "mm" ? "in" : "mm";
+        if (state.unit === "px") {
+            state.width = Math.round(state.width * (prevUnit === "mm" ? PX_PER_MM : PX_PER_INCH));
+            state.height = Math.round(state.height * (prevUnit === "mm" ? PX_PER_MM : PX_PER_INCH));
+        } else if (state.unit === "mm") {
+            state.width = state.width * (prevUnit === "in" ? 25.4 : 1 / PX_PER_MM);
+            state.height = state.height * (prevUnit === "in" ? 25.4 : 1 / PX_PER_MM);
+            state.width = parseFloat(state.width.toFixed(1));
+            state.height = parseFloat(state.height.toFixed(1));
+        } else if (state.unit === "in") {
+            state.width = state.width * (prevUnit === "mm" ? 1 / 25.4 : 1 / PX_PER_INCH);
+            state.height = state.height * (prevUnit === "mm" ? 1 / 25.4 : 1 / PX_PER_INCH);
+            state.width = parseFloat(state.width.toFixed(2));
+            state.height = parseFloat(state.height.toFixed(2));
+        }
+        
+        elements.labelWidth.value = state.width;
+        elements.labelHeight.value = state.height;
+    }
+
+    function applyGridPreset(template) {
+        if (template === "a4-3x7") {
+            state.gridCols = 3;
+            state.gridRows = 7;
+            state.gridGapX = 2.0;
+            state.gridGapY = 0.0;
+            state.gridMarginTop = 10;
+            state.gridMarginLeft = 10;
+        } else if (template === "a4-4x10") {
+            state.gridCols = 4;
+            state.gridRows = 10;
+            state.gridGapX = 1.0;
+            state.gridGapY = 0.0;
+            state.gridMarginTop = 8;
+            state.gridMarginLeft = 8;
+        } else if (template === "letter-2x5") {
+            state.gridCols = 2;
+            state.gridRows = 5;
+            state.gridGapX = 3.0;
+            state.gridGapY = 2.0;
+            state.gridMarginTop = 12;
+            state.gridMarginLeft = 12;
+        } else if (template === "letter-3x10") {
+            state.gridCols = 3;
+            state.gridRows = 10;
+            state.gridGapX = 3.175;
+            state.gridGapY = 0.0;
+            state.gridMarginTop = 12.7;
+            state.gridMarginLeft = 4.76;
+        }
+        
+        elements.gridCols.value = state.gridCols;
+        elements.gridRows.value = state.gridRows;
+        elements.gridGapX.value = state.gridGapX;
+        elements.gridGapY.value = state.gridGapY;
+        elements.gridMarginTop.value = state.gridMarginTop;
+        elements.gridMarginLeft.value = state.gridMarginLeft;
+    }
+
+    // Start App
+    init();
+});

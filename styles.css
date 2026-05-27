@@ -1276,3 +1276,17 @@ html[data-theme="light"] .drag-drop-zone {
         object-fit: contain;
     }
 }
+
+/* Premium Segment Controls (Multi-tool Barcode & QR Category toggles) */
+.segment-btn:hover {
+    filter: brightness(1.15);
+}
+.segment-btn:active {
+    transform: scale(0.97);
+}
+html[data-theme="light"] .segment-btn {
+    color: #4b5563 !important;
+}
+html[data-theme="light"] .segment-btn.active {
+    color: white !important;
+}

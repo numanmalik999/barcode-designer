@@ -28,6 +28,7 @@ document.addEventListener("DOMContentLoaded", () => {
         // Barcode Parameters
         barcodeValue: "BF-987654",
         symbology: "CODE128",
+        codeCategory: "barcode",
         barWidth: 2,
         barHeight: 50,
         showText: true, // Display barcode number text under bars
@@ -121,7 +122,18 @@ document.addEventListener("DOMContentLoaded", () => {
         barcodeBgHex: document.getElementById("barcode-bg-hex"),
         barcodeOffsetY: document.getElementById("barcode-offset-y"),
         
+        // Adaptive parameter element DOMs
+        barcodeParamsHeader: document.getElementById("barcode-params-header"),
+        barcodeDimensionsRow: document.getElementById("barcode-dimensions-row"),
+        barcodeTextSizeField: document.getElementById("barcode-text-size-field"),
+        barcodeColorLabel: document.getElementById("barcode-color-label"),
+        barcodeBgLabel: document.getElementById("barcode-bg-label"),
+        
         // QR dynamic sub-form inputs
+        codeCategoryControl: document.getElementById("code-category-control"),
+        barcodeFormatGroup: document.getElementById("barcode-format-group"),
+        qrcodeFormatGroup: document.getElementById("qrcode-format-group"),
+        qrcodeSymbology: document.getElementById("qrcode-symbology"),
         barcodeValueGroup: document.getElementById("barcode-value-group"),
         barcodeValueLabel: document.getElementById("barcode-value-label"),
         qrDynamicInputs: document.getElementById("qr-dynamic-inputs"),
@@ -341,6 +353,42 @@ document.addEventListener("DOMContentLoaded", () => {
             addCustomField("below");
         });
 
+        // Code Category Segment Buttons
+        if (elements.codeCategoryControl) {
+            elements.codeCategoryControl.querySelectorAll(".segment-btn").forEach(btn => {
+                btn.addEventListener("click", () => {
+                    elements.codeCategoryControl.querySelectorAll(".segment-btn").forEach(b => {
+                        b.classList.remove("active");
+                        b.style.background = "transparent";
+                        b.style.color = "var(--text-secondary)";
+                        b.style.fontWeight = "500";
+                    });
+                    
+                    btn.classList.add("active");
+                    btn.style.background = "var(--accent-color)";
+                    btn.style.color = "white";
+                    btn.style.fontWeight = "600";
+                    
+                    const category = btn.getAttribute("data-category");
+                    state.codeCategory = category;
+                    
+                    if (category === "qrcode") {
+                        state.symbology = elements.qrcodeSymbology.value;
+                        updateSymbologyInputsVisibility(state.symbology);
+                        if (state.symbology === "QR_WIFI" || state.symbology === "QR_SMS" || state.symbology === "QR_EMAIL") {
+                            handleQrSubformChange();
+                        } else {
+                            renderActivePreview();
+                        }
+                    } else {
+                        state.symbology = elements.barcodeSymbology.value;
+                        updateSymbologyInputsVisibility(state.symbology);
+                        renderActivePreview();
+                    }
+                });
+            });
+        }
+
         // Bind all inputs in real-time
         bindInput(elements.barcodeValueInput, 'barcodeValue', 'string', (val) => {
             if (state.workspaceMode === "batch" && state.selectedItemId > 0) {
@@ -351,13 +399,23 @@ document.addEventListener("DOMContentLoaded", () => {
         
         bindInput(elements.barcodeSymbology, 'symbology', 'string', (val) => {
             updateSymbologyInputsVisibility(val);
-            // If switching to a structured QR format, compile the initial values
             if (val === "QR_WIFI" || val === "QR_SMS" || val === "QR_EMAIL") {
                 handleQrSubformChange();
             } else {
                 renderActivePreview();
             }
         });
+
+        if (elements.qrcodeSymbology) {
+            bindInput(elements.qrcodeSymbology, 'symbology', 'string', (val) => {
+                updateSymbologyInputsVisibility(val);
+                if (val === "QR_WIFI" || val === "QR_SMS" || val === "QR_EMAIL") {
+                    handleQrSubformChange();
+                } else {
+                    renderActivePreview();
+                }
+            });
+        }
 
         bindInput(elements.barcodeBarWidth, 'barWidth', 'number', renderActivePreview);
         bindInput(elements.barcodeBarHeight, 'barHeight', 'number', renderActivePreview);
@@ -2132,23 +2190,36 @@ document.addEventListener("DOMContentLoaded", () => {
     function updateSymbologyInputsVisibility(symbology) {
         if (!elements.qrDynamicInputs) return;
         
-        // Hide all QR subforms and container initially
+        const isQR = state.symbology.startsWith("QR_");
+        state.codeCategory = isQR ? "qrcode" : "barcode";
+        
+        // Toggle format groups visibility based on category
+        elements.barcodeFormatGroup.classList.toggle("hidden", isQR);
+        elements.qrcodeFormatGroup.classList.toggle("hidden", !isQR);
+        
+        // Hide all QR subforms initially
         elements.qrDynamicInputs.classList.add("hidden");
         elements.qrSubformWifi.classList.add("hidden");
         elements.qrSubformSms.classList.add("hidden");
         elements.qrSubformEmail.classList.add("hidden");
         
-        // Show standard value input group by default
-        elements.barcodeValueGroup.classList.remove("hidden");
-        elements.barcodeValueLabel.textContent = "Barcode Value / Data";
-        
-        const isQR = symbology.startsWith("QR_");
+        // Toggle drawing style inputs based on category
+        elements.barcodeDimensionsRow.classList.toggle("hidden", isQR);
+        elements.barcodeTextSizeField.classList.toggle("hidden", isQR);
         
         if (isQR) {
+            // Update labels for QR Code mode
+            elements.barcodeParamsHeader.textContent = "3. QR Code Parameters";
+            elements.barcodeColorLabel.textContent = "QR Code Color";
+            elements.barcodeBgLabel.textContent = "QR Background Fill";
+            
             elements.qrDynamicInputs.classList.remove("hidden");
             
             if (symbology === "QR_TEXT") {
+                // Dynamically move the value input group inside #qrcode-format-group
+                elements.barcodeValueGroup.classList.remove("hidden");
                 elements.barcodeValueLabel.textContent = "Text or URL Content";
+                elements.qrcodeFormatGroup.appendChild(elements.barcodeValueGroup);
             } else {
                 elements.barcodeValueGroup.classList.add("hidden");
                 
@@ -2160,12 +2231,25 @@ document.addEventListener("DOMContentLoaded", () => {
                     elements.qrSubformEmail.classList.remove("hidden");
                 }
             }
+        } else {
+            // Restore labels for Barcode mode
+            elements.barcodeParamsHeader.textContent = "3. Barcode Drawing Parameters";
+            elements.barcodeColorLabel.textContent = "Barcode Color";
+            elements.barcodeBgLabel.textContent = "Inner Background Fill";
+            
+            // Move value input back to barcode format group
+            elements.barcodeValueGroup.classList.remove("hidden");
+            elements.barcodeValueLabel.textContent = "Barcode Value / Data";
+            elements.barcodeFormatGroup.insertBefore(elements.barcodeValueGroup, elements.barcodeFormatGroup.querySelector(".form-row"));
         }
     }
 
     function syncInputsFromState() {
         elements.barcodeValueInput.value = state.barcodeValue;
         elements.barcodeSymbology.value = state.symbology;
+        if (elements.qrcodeSymbology) {
+            elements.qrcodeSymbology.value = state.symbology.startsWith("QR_") ? state.symbology : "QR_TEXT";
+        }
         elements.barcodeBarWidth.value = state.barWidth;
         elements.barcodeBarHeight.value = state.barHeight;
         elements.barcodeShowNumber.checked = state.showText;
@@ -2193,6 +2277,21 @@ document.addEventListener("DOMContentLoaded", () => {
         elements.gridMarginTop.value = state.gridMarginTop;
         elements.gridMarginLeft.value = state.gridMarginLeft;
         elements.gridShowCutLines.checked = state.gridShowCutLines;
+
+        // Sync category segment buttons
+        if (elements.codeCategoryControl) {
+            const isQR = state.symbology.startsWith("QR_");
+            state.codeCategory = isQR ? "qrcode" : "barcode";
+            
+            elements.codeCategoryControl.querySelectorAll(".segment-btn").forEach(btn => {
+                const cat = btn.getAttribute("data-category");
+                const isActive = cat === state.codeCategory;
+                btn.classList.toggle("active", isActive);
+                btn.style.background = isActive ? "var(--accent-color)" : "transparent";
+                btn.style.color = isActive ? "white" : "var(--text-secondary)";
+                btn.style.fontWeight = isActive ? "600" : "500";
+            });
+        }
 
         // Populate QR sub-forms and visibility
         updateSymbologyInputsVisibility(state.symbology);

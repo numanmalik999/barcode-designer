@@ -780,6 +780,14 @@ input:checked + .slider:before {
     margin: 0 auto;
 }
 
+.barcode-container img {
+    max-width: 100%;
+    height: 100%;
+    display: block;
+    margin: 0 auto;
+    object-fit: contain;
+}
+
 .barcode-error {
     font-size: 0.75rem;
     color: var(--accent-danger);
@@ -1258,5 +1266,13 @@ html[data-theme="light"] .drag-drop-zone {
         height: 100%;
         display: block;
         margin: 0 auto;
+    }
+
+    .print-barcode-wrapper img {
+        max-width: 100%;
+        height: 100%;
+        display: block;
+        margin: 0 auto;
+        object-fit: contain;
     }
 }

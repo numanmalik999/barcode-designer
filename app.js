@@ -45,7 +45,7 @@ document.addEventListener("DOMContentLoaded", () => {
             {
                 id: "header",
                 name: "Header",
-                content: "BARCODEFORGE LABS",
+                content: "SCANFORGE LABS",
                 position: "above", 
                 size: 14,
                 weight: "600",
@@ -91,7 +91,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 barcode: "BF-987654",
                 checked: true,
                 overrides: {
-                    header: "BARCODEFORGE LABS",
+                    header: "SCANFORGE LABS",
                     footer: "* PRE-RELEASE VERSION *"
                 }
             }
@@ -120,6 +120,22 @@ document.addEventListener("DOMContentLoaded", () => {
         barcodeBg: document.getElementById("barcode-bg"),
         barcodeBgHex: document.getElementById("barcode-bg-hex"),
         barcodeOffsetY: document.getElementById("barcode-offset-y"),
+        
+        // QR dynamic sub-form inputs
+        barcodeValueGroup: document.getElementById("barcode-value-group"),
+        barcodeValueLabel: document.getElementById("barcode-value-label"),
+        qrDynamicInputs: document.getElementById("qr-dynamic-inputs"),
+        qrSubformWifi: document.getElementById("qr-subform-wifi"),
+        qrSubformSms: document.getElementById("qr-subform-sms"),
+        qrSubformEmail: document.getElementById("qr-subform-email"),
+        qrWifiSsid: document.getElementById("qr-wifi-ssid"),
+        qrWifiPass: document.getElementById("qr-wifi-pass"),
+        qrWifiSec: document.getElementById("qr-wifi-sec"),
+        qrSmsPhone: document.getElementById("qr-sms-phone"),
+        qrSmsMsg: document.getElementById("qr-sms-msg"),
+        qrEmailTo: document.getElementById("qr-email-to"),
+        qrEmailSub: document.getElementById("qr-email-sub"),
+        qrEmailBody: document.getElementById("qr-email-body"),
         
         // Custom Fields inputs
         btnAddHeader: document.getElementById("btn-add-header"),
@@ -159,6 +175,7 @@ document.addEventListener("DOMContentLoaded", () => {
         canvasFieldsAbove: document.getElementById("canvas-fields-above"),
         canvasFieldsBelow: document.getElementById("canvas-fields-below"),
         barcodeElement: document.getElementById("barcode-element"),
+        qrcodeElement: document.getElementById("qrcode-element"),
         barcodeErrorMsg: document.getElementById("barcode-error-msg"),
         labelDimDisplay: document.getElementById("label-dimension-display"),
         dpiScaleDisplay: document.getElementById("dpi-scale-display"),
@@ -206,6 +223,12 @@ document.addEventListener("DOMContentLoaded", () => {
     // ==========================================================================
 
     function init() {
+        // Detect user system theme preference
+        const systemPrefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        const initialTheme = systemPrefersDark ? "dark" : "light";
+        elements.html.setAttribute("data-theme", initialTheme);
+        state.theme = initialTheme;
+
         setupEventListeners();
         syncInputsFromState();
         setupDragAndDrop();
@@ -325,7 +348,17 @@ document.addEventListener("DOMContentLoaded", () => {
             }
             renderActivePreview();
         });
-        bindInput(elements.barcodeSymbology, 'symbology', 'string', renderActivePreview);
+        
+        bindInput(elements.barcodeSymbology, 'symbology', 'string', (val) => {
+            updateSymbologyInputsVisibility(val);
+            // If switching to a structured QR format, compile the initial values
+            if (val === "QR_WIFI" || val === "QR_SMS" || val === "QR_EMAIL") {
+                handleQrSubformChange();
+            } else {
+                renderActivePreview();
+            }
+        });
+
         bindInput(elements.barcodeBarWidth, 'barWidth', 'number', renderActivePreview);
         bindInput(elements.barcodeBarHeight, 'barHeight', 'number', renderActivePreview);
         bindInput(elements.barcodeTextSize, 'textSize', 'number', renderActivePreview);
@@ -333,6 +366,50 @@ document.addEventListener("DOMContentLoaded", () => {
         bindInputHexColor(elements.barcodeColor, elements.barcodeColorHex, 'barcodeColor', renderActivePreview);
         bindInputHexColor(elements.barcodeBg, elements.barcodeBgHex, 'barcodeBg', renderActivePreview);
         bindInput(elements.barcodeOffsetY, 'barcodeY', 'number', renderActivePreview);
+
+        // Bind QR subforms custom fields for real-time assembly
+        const handleQrSubformChange = () => {
+            const symbology = state.symbology;
+            let rawValue = state.barcodeValue;
+            
+            if (symbology === "QR_WIFI") {
+                const ssid = elements.qrWifiSsid.value.trim();
+                const pass = elements.qrWifiPass.value;
+                const sec = elements.qrWifiSec.value;
+                rawValue = `WIFI:S:${ssid};`;
+                if (sec !== "nopass") {
+                    rawValue += `T:${sec};P:${pass};`;
+                } else {
+                    rawValue += `T:nopass;`;
+                }
+                rawValue += `;`;
+            } else if (symbology === "QR_SMS") {
+                const phone = elements.qrSmsPhone.value.trim();
+                const msg = elements.qrSmsMsg.value;
+                rawValue = `SMSTO:${phone}:${msg}`;
+            } else if (symbology === "QR_EMAIL") {
+                const to = elements.qrEmailTo.value.trim();
+                const sub = elements.qrEmailSub.value;
+                const body = elements.qrEmailBody.value;
+                rawValue = `MATMSG:TO:${to};SUB:${sub};BODY:${body};;`;
+            }
+            
+            state.barcodeValue = rawValue;
+            elements.barcodeValueInput.value = rawValue;
+            if (state.workspaceMode === "batch" && state.selectedItemId > 0) {
+                updateActiveItemProperty('barcode', rawValue);
+            }
+            renderActivePreview();
+        };
+
+        elements.qrWifiSsid.addEventListener("input", handleQrSubformChange);
+        elements.qrWifiPass.addEventListener("input", handleQrSubformChange);
+        elements.qrWifiSec.addEventListener("change", handleQrSubformChange);
+        elements.qrSmsPhone.addEventListener("input", handleQrSubformChange);
+        elements.qrSmsMsg.addEventListener("input", handleQrSubformChange);
+        elements.qrEmailTo.addEventListener("input", handleQrSubformChange);
+        elements.qrEmailSub.addEventListener("input", handleQrSubformChange);
+        elements.qrEmailBody.addEventListener("input", handleQrSubformChange);
 
         // Dimensions inputs
         bindInput(elements.labelUnit, 'unit', 'string', () => {
@@ -1147,31 +1224,57 @@ document.addEventListener("DOMContentLoaded", () => {
             });
         });
 
-        // Draw Barcode SVG itself inside card
+        // Draw Barcode / QR Code inside card
         try {
             const activeVal = (activeItem) ? activeItem.barcode : state.barcodeValue;
             
             if (!activeVal) {
-                showBarcodeError("No Barcode Data entered");
+                showBarcodeError("No Code Data entered");
             } else {
                 elements.barcodeErrorMsg.classList.add("hidden");
-                elements.barcodeElement.style.display = "block";
                 
-                JsBarcode("#barcode-element", activeVal, {
-                    format: state.symbology,
-                    width: state.barWidth,
-                    height: state.barHeight,
-                    displayValue: state.showText,
-                    fontSize: state.textSize,
-                    font: "monospace",
-                    lineColor: state.barcodeColor,
-                    background: state.barcodeBg,
-                    margin: 0
-                });
+                const isQR = state.symbology.startsWith("QR_");
+                
+                if (isQR) {
+                    elements.barcodeElement.style.display = "none";
+                    elements.qrcodeElement.classList.remove("hidden");
+                    
+                    // Render QR Code using the CDN library
+                    QRCode.toDataURL(activeVal, {
+                        width: 250,
+                        margin: 0,
+                        color: {
+                            dark: state.barcodeColor,
+                            light: state.barcodeBg
+                        }
+                    })
+                    .then(url => {
+                        elements.qrcodeElement.src = url;
+                    })
+                    .catch(err => {
+                        console.error("QR Code Generation Error", err);
+                        showBarcodeError("QR Error: " + err.message);
+                    });
+                } else {
+                    elements.qrcodeElement.classList.add("hidden");
+                    elements.barcodeElement.style.display = "block";
+                    
+                    JsBarcode("#barcode-element", activeVal, {
+                        format: state.symbology,
+                        width: state.barWidth,
+                        height: state.barHeight,
+                        displayValue: state.showText,
+                        fontSize: state.textSize,
+                        font: "monospace",
+                        lineColor: state.barcodeColor,
+                        background: state.barcodeBg,
+                        margin: 0
+                    });
+                }
             }
         } catch (error) {
-            console.error("Barcode drawing exception", error);
-            showBarcodeError(error.message || "Invalid syntax format for format");
+            console.error("Code drawing exception", error);
+            showBarcodeError(error.message || "Invalid syntax format");
         }
 
         elements.labelDimDisplay.textContent = `Physical Dimensions: ${state.width}${state.unit} x ${state.height}${state.unit}`;
@@ -1182,6 +1285,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function showBarcodeError(msg) {
         elements.barcodeElement.style.display = "none";
+        elements.qrcodeElement.classList.add("hidden");
         elements.barcodeErrorMsg.classList.remove("hidden");
         elements.barcodeErrorMsg.textContent = msg;
     }
@@ -1447,7 +1551,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const item = state.batchItems.find(i => i.id === id);
         if (item) {
             state.barcodeValue = item.barcode;
-            elements.barcodeValueInput.value = item.barcode;
+            syncInputsFromState();
             
             // Sync all dynamic fields sidebar inputs with the row values
             state.textFields.forEach(field => {
@@ -1671,8 +1775,8 @@ document.addEventListener("DOMContentLoaded", () => {
         link.setAttribute("href", url);
         
         const fileName = state.workspaceMode === "batch" 
-            ? `barcodeforge-batch-${Date.now()}.csv` 
-            : `barcodeforge-single-${state.barcodeValue || "label"}.csv`;
+            ? `scanforge-batch-${Date.now()}.csv` 
+            : `scanforge-single-${state.barcodeValue || "label"}.csv`;
             
         link.setAttribute("download", fileName);
         link.style.visibility = "hidden";
@@ -1737,23 +1841,45 @@ document.addEventListener("DOMContentLoaded", () => {
         elements.printOutputContainer.appendChild(labelDiv);
 
         setTimeout(() => {
-            try {
-                JsBarcode("#print-barcode-9999", state.barcodeValue, {
-                    format: state.symbology,
-                    width: state.barWidth,
-                    height: state.barHeight,
-                    displayValue: state.showText,
-                    fontSize: state.textSize,
-                    font: "monospace",
-                    lineColor: state.barcodeColor,
-                    background: "#ffffff",
-                    margin: 0
+            const isQR = state.symbology.startsWith("QR_");
+            if (isQR) {
+                QRCode.toDataURL(state.barcodeValue, {
+                    width: 250,
+                    margin: 0,
+                    color: {
+                        dark: state.barcodeColor,
+                        light: "#ffffff"
+                    }
+                })
+                .then(url => {
+                    const printImg = document.getElementById("print-barcode-9999");
+                    if (printImg) printImg.src = url;
+                    setTimeout(() => {
+                        window.print();
+                    }, 50);
+                })
+                .catch(e => {
+                    console.error("Single QR print generation failure", e);
+                    window.print();
                 });
-            } catch (e) {
-                console.error("Single barcode print generation failure", e);
+            } else {
+                try {
+                    JsBarcode("#print-barcode-9999", state.barcodeValue, {
+                        format: state.symbology,
+                        width: state.barWidth,
+                        height: state.barHeight,
+                        displayValue: state.showText,
+                        fontSize: state.textSize,
+                        font: "monospace",
+                        lineColor: state.barcodeColor,
+                        background: "#ffffff",
+                        margin: 0
+                    });
+                } catch (e) {
+                    console.error("Single barcode print generation failure", e);
+                }
+                window.print();
             }
-            
-            window.print();
         }, 150);
     }
 
@@ -1883,26 +2009,54 @@ document.addEventListener("DOMContentLoaded", () => {
         document.head.appendChild(printStyleEl);
 
         setTimeout(() => {
-            printItems.forEach(item => {
-                const svgId = `#print-barcode-${item.id}`;
-                try {
-                    JsBarcode(svgId, item.barcode, {
-                        format: state.symbology,
-                        width: state.barWidth,
-                        height: state.barHeight,
-                        displayValue: state.showText,
-                        fontSize: state.textSize,
-                        font: "monospace",
-                        lineColor: state.barcodeColor,
-                        background: "#ffffff",
-                        margin: 0
+            const isQR = state.symbology.startsWith("QR_");
+            
+            if (isQR) {
+                const qrPromises = printItems.map(item => {
+                    const imgId = `#print-barcode-${item.id}`;
+                    return QRCode.toDataURL(item.barcode, {
+                        width: 250,
+                        margin: 0,
+                        color: {
+                            dark: state.barcodeColor,
+                            light: "#ffffff"
+                        }
+                    })
+                    .then(url => {
+                        const printImg = document.querySelector(imgId);
+                        if (printImg) printImg.src = url;
+                    })
+                    .catch(e => {
+                        console.error(`Batch QR print generation failure for item ${item.id}`, e);
                     });
-                } catch (e) {
-                    console.error("Barcode print batch generation failure", e);
-                }
-            });
-
-            window.print();
+                });
+                
+                Promise.all(qrPromises).then(() => {
+                    setTimeout(() => {
+                        window.print();
+                    }, 50);
+                });
+            } else {
+                printItems.forEach(item => {
+                    const svgId = `#print-barcode-${item.id}`;
+                    try {
+                        JsBarcode(svgId, item.barcode, {
+                            format: state.symbology,
+                            width: state.barWidth,
+                            height: state.barHeight,
+                            displayValue: state.showText,
+                            fontSize: state.textSize,
+                            font: "monospace",
+                            lineColor: state.barcodeColor,
+                            background: "#ffffff",
+                            margin: 0
+                        });
+                    } catch (e) {
+                        console.error("Barcode print batch generation failure", e);
+                    }
+                });
+                window.print();
+            }
         }, 150);
     }
 
@@ -1928,10 +2082,21 @@ document.addEventListener("DOMContentLoaded", () => {
         bWrap.style.width = `${state.barcodeWidth}%`;
         bWrap.style.height = `${state.barHeight}px`;
         
-        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-        svg.id = `print-barcode-${item.id}`;
+        const isQR = state.symbology.startsWith("QR_");
         
-        bWrap.appendChild(svg);
+        if (isQR) {
+            const img = document.createElement("img");
+            img.id = `print-barcode-${item.id}`;
+            img.style.width = "100%";
+            img.style.height = "100%";
+            img.style.objectFit = "contain";
+            bWrap.appendChild(img);
+        } else {
+            const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+            svg.id = `print-barcode-${item.id}`;
+            bWrap.appendChild(svg);
+        }
+        
         el.appendChild(bWrap);
 
         // Position each enabled text field absolutely
@@ -1964,6 +2129,40 @@ document.addEventListener("DOMContentLoaded", () => {
     // UTILITIES & DATA BINDING HELPERS
     // ==========================================================================
 
+    function updateSymbologyInputsVisibility(symbology) {
+        if (!elements.qrDynamicInputs) return;
+        
+        // Hide all QR subforms and container initially
+        elements.qrDynamicInputs.classList.add("hidden");
+        elements.qrSubformWifi.classList.add("hidden");
+        elements.qrSubformSms.classList.add("hidden");
+        elements.qrSubformEmail.classList.add("hidden");
+        
+        // Show standard value input group by default
+        elements.barcodeValueGroup.classList.remove("hidden");
+        elements.barcodeValueLabel.textContent = "Barcode Value / Data";
+        
+        const isQR = symbology.startsWith("QR_");
+        
+        if (isQR) {
+            elements.qrDynamicInputs.classList.remove("hidden");
+            
+            if (symbology === "QR_TEXT") {
+                elements.barcodeValueLabel.textContent = "Text or URL Content";
+            } else {
+                elements.barcodeValueGroup.classList.add("hidden");
+                
+                if (symbology === "QR_WIFI") {
+                    elements.qrSubformWifi.classList.remove("hidden");
+                } else if (symbology === "QR_SMS") {
+                    elements.qrSubformSms.classList.remove("hidden");
+                } else if (symbology === "QR_EMAIL") {
+                    elements.qrSubformEmail.classList.remove("hidden");
+                }
+            }
+        }
+    }
+
     function syncInputsFromState() {
         elements.barcodeValueInput.value = state.barcodeValue;
         elements.barcodeSymbology.value = state.symbology;
@@ -1994,6 +2193,38 @@ document.addEventListener("DOMContentLoaded", () => {
         elements.gridMarginTop.value = state.gridMarginTop;
         elements.gridMarginLeft.value = state.gridMarginLeft;
         elements.gridShowCutLines.checked = state.gridShowCutLines;
+
+        // Populate QR sub-forms and visibility
+        updateSymbologyInputsVisibility(state.symbology);
+        if (state.symbology === "QR_WIFI") {
+            const raw = state.barcodeValue || "";
+            const ssidMatch = raw.match(/S:([^;]+)/);
+            const passMatch = raw.match(/P:([^;]+)/);
+            const secMatch = raw.match(/T:([^;]+)/);
+            
+            elements.qrWifiSsid.value = ssidMatch ? ssidMatch[1] : "";
+            elements.qrWifiPass.value = passMatch ? passMatch[1] : "";
+            elements.qrWifiSec.value = secMatch ? secMatch[1] : "WPA";
+        } else if (state.symbology === "QR_SMS") {
+            const raw = state.barcodeValue || "";
+            const match = raw.match(/^SMSTO:([^:]+):(.*)$/);
+            if (match) {
+                elements.qrSmsPhone.value = match[1];
+                elements.qrSmsMsg.value = match[2];
+            } else {
+                elements.qrSmsPhone.value = "";
+                elements.qrSmsMsg.value = "";
+            }
+        } else if (state.symbology === "QR_EMAIL") {
+            const raw = state.barcodeValue || "";
+            const toMatch = raw.match(/TO:([^;]+)/);
+            const subMatch = raw.match(/SUB:([^;]+)/);
+            const bodyMatch = raw.match(/BODY:([^;]+)/);
+            
+            elements.qrEmailTo.value = toMatch ? toMatch[1] : "";
+            elements.qrEmailSub.value = subMatch ? subMatch[1] : "";
+            elements.qrEmailBody.value = bodyMatch ? bodyMatch[1] : "";
+        }
     }
 
     function bindInput(element, stateProp, type = 'string', callback = null) {

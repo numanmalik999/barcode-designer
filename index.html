@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BarcodeForge - Premium Custom Barcode Designer & Batch Printer</title>
+    <title>ScanForge - Premium Custom Barcode & QR Designer</title>
     
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -15,6 +15,8 @@
     
     <!-- JsBarcode Library via CDN -->
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+    <!-- QRCode Generator Library via CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
 </head>
 <body>
     <div class="app-container single-mode-active" id="app-container-el">
@@ -30,7 +32,7 @@
                         <rect x="20" y="4" width="2" height="16" fill="currentColor"/>
                     </svg>
                 </div>
-                <h1>BarcodeForge <span class="badge">v1.1</span></h1>
+                <h1>ScanForge <span class="badge">v1.2</span></h1>
             </div>
             
             <!-- Modular Workspace Mode selector -->
@@ -90,22 +92,82 @@
                     <!-- Section: Core Data -->
                     <div class="control-group">
                         <h3>1. Barcode Source Data</h3>
-                        <div class="form-field">
-                            <label for="barcode-value">Barcode Value / Data</label>
+                        <div class="form-field" id="barcode-value-group">
+                            <label for="barcode-value" id="barcode-value-label">Barcode Value / Data</label>
                             <input type="text" id="barcode-value" value="BF-987654" placeholder="Enter barcode data">
                         </div>
+
+                        <!-- Dynamic QR Sub-forms (SSID, Email fields etc.) -->
+                        <div id="qr-dynamic-inputs" class="hidden" style="margin-bottom: 12px; padding: 12px; background: rgba(var(--accent-rgb), 0.04); border: 1px solid var(--border-color); border-radius: 6px; display: flex; flex-direction: column; gap: 8px;">
+                            <!-- Wi-Fi Sub-form -->
+                            <div id="qr-subform-wifi" class="hidden qr-subform">
+                                <div class="form-field" style="margin-bottom: 8px;">
+                                    <label for="qr-wifi-ssid">Network SSID (Name)</label>
+                                    <input type="text" id="qr-wifi-ssid" value="MyHomeWiFi" placeholder="e.g. HomeNet">
+                                </div>
+                                <div class="form-field" style="margin-bottom: 8px;">
+                                    <label for="qr-wifi-pass">Password</label>
+                                    <input type="text" id="qr-wifi-pass" value="SuperSecret123" placeholder="WPA Password">
+                                </div>
+                                <div class="form-field">
+                                    <label for="qr-wifi-sec">Security Type</label>
+                                    <select id="qr-wifi-sec">
+                                        <option value="WPA" selected>WPA/WPA2</option>
+                                        <option value="WEP">WEP</option>
+                                        <option value="nopass">None (Open)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            
+                            <!-- SMS Sub-form -->
+                            <div id="qr-subform-sms" class="hidden qr-subform">
+                                <div class="form-field" style="margin-bottom: 8px;">
+                                    <label for="qr-sms-phone">Phone Number</label>
+                                    <input type="text" id="qr-sms-phone" value="+1234567890" placeholder="e.g. +14155552671">
+                                </div>
+                                <div class="form-field">
+                                    <label for="qr-sms-msg">SMS Message</label>
+                                    <input type="text" id="qr-sms-msg" value="Hello! Let me know if you got this." placeholder="Type message body">
+                                </div>
+                            </div>
+                            
+                            <!-- Email Sub-form -->
+                            <div id="qr-subform-email" class="hidden qr-subform">
+                                <div class="form-field" style="margin-bottom: 8px;">
+                                    <label for="qr-email-to">Recipient Email</label>
+                                    <input type="text" id="qr-email-to" value="support@barcodeforge.com" placeholder="e.g. mail@example.com">
+                                </div>
+                                <div class="form-field" style="margin-bottom: 8px;">
+                                    <label for="qr-email-sub">Subject</label>
+                                    <input type="text" id="qr-email-sub" value="Custom Barcode Request" placeholder="e.g. Feedback">
+                                </div>
+                                <div class="form-field">
+                                    <label for="qr-email-body">Email Body</label>
+                                    <input type="text" id="qr-email-body" value="Please see details of the custom order." placeholder="Type message content">
+                                </div>
+                            </div>
+                        </div>
+
                         <div class="form-field">
                             <label for="barcode-symbology">Symbology (Format)</label>
                             <select id="barcode-symbology">
-                                <option value="CODE128">Code 128 (Alphanumeric - Recommended)</option>
-                                <option value="CODE39">Code 39 (Alphanumeric)</option>
-                                <option value="EAN13">EAN-13 (13 digits Retail)</option>
-                                <option value="EAN8">EAN-8 (8 digits Retail)</option>
-                                <option value="UPC">UPC-A (12 digits Retail)</option>
-                                <option value="ITF14">ITF-14 (Interleaved 2 of 5)</option>
-                                <option value="MSI">MSI / Modified Plessey</option>
-                                <option value="pharmacode">Pharmacode</option>
-                                <option value="codabar">Codabar</option>
+                                <optgroup label="Standard Linear Barcodes">
+                                    <option value="CODE128" selected>Code 128 (Alphanumeric - Recommended)</option>
+                                    <option value="CODE39">Code 39 (Alphanumeric)</option>
+                                    <option value="EAN13">EAN-13 (13 digits Retail)</option>
+                                    <option value="EAN8">EAN-8 (8 digits Retail)</option>
+                                    <option value="UPC">UPC-A (12 digits Retail)</option>
+                                    <option value="ITF14">ITF-14 (Interleaved 2 of 5)</option>
+                                    <option value="MSI">MSI / Modified Plessey</option>
+                                    <option value="pharmacode">Pharmacode</option>
+                                    <option value="codabar">Codabar</option>
+                                </optgroup>
+                                <optgroup label="2D Codes & Multi-Tools">
+                                    <option value="QR_TEXT">QR Code - Simple (Text/URL)</option>
+                                    <option value="QR_WIFI">QR Code - Wi-Fi Setup</option>
+                                    <option value="QR_SMS">QR Code - SMS Shortcode</option>
+                                    <option value="QR_EMAIL">QR Code - Email Draft</option>
+                                </optgroup>
                             </select>
                         </div>
                         <div class="form-row" style="margin-top: 10px;">
@@ -388,8 +450,9 @@
                         <!-- Visual representation of physical card -->
                         <div class="label-card" id="label-card">
                             <!-- Barcode SVG Container -->
-                            <div class="barcode-container" id="barcode-container-el">
+                             <div class="barcode-container" id="barcode-container-el">
                                 <svg id="barcode-element"></svg>
+                                <img id="qrcode-element" class="hidden" alt="QR Code Preview">
                                 <div id="barcode-error-msg" class="barcode-error hidden">Invalid barcode data for current format</div>
                             </div>
                             <!-- Dynamic absolute fields are rendered directly here by JS -->

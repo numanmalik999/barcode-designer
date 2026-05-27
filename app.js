@@ -4,6 +4,114 @@
 
 document.addEventListener("DOMContentLoaded", () => {
     
+    // QRCode Offline Fallback
+    if (typeof window.QRCode === "undefined") {
+        console.warn("ScanForge: QRCode library not loaded. Setting up offline fallback.");
+        window.QRCode = {
+            toDataURL: function(text, options = {}) {
+                return new Promise((resolve) => {
+                    const canvas = document.createElement("canvas");
+                    canvas.width = 250;
+                    canvas.height = 250;
+                    const ctx = canvas.getContext("2d");
+                    const darkColor = (options.color && options.color.dark) ? options.color.dark : "#000000";
+                    const lightColor = (options.color && options.color.light) ? options.color.light : "#ffffff";
+                    
+                    // Fill background
+                    ctx.fillStyle = lightColor;
+                    ctx.fillRect(0, 0, 250, 250);
+                    
+                    // Determine grid size (25x25)
+                    const gridSize = 25;
+                    const cellSize = Math.floor(220 / gridSize);
+                    const offset = Math.floor((250 - (gridSize * cellSize)) / 2);
+                    
+                    ctx.fillStyle = darkColor;
+                    
+                    // Helper to draw a pixel block
+                    function drawCell(r, c) {
+                        ctx.fillRect(offset + c * cellSize, offset + r * cellSize, cellSize, cellSize);
+                    }
+                    
+                    // Helper to draw a position finder pattern
+                    function drawFinderPattern(row, col) {
+                        for (let r = 0; r < 7; r++) {
+                            for (let c = 0; c < 7; c++) {
+                                const isBorder = (r === 0 || r === 6 || c === 0 || c === 6);
+                                const isCenter = (r >= 2 && r <= 4 && c >= 2 && c <= 4);
+                                if (isBorder || isCenter) {
+                                    ctx.fillRect(offset + (col + c) * cellSize, offset + (row + r) * cellSize, cellSize, cellSize);
+                                }
+                            }
+                        }
+                    }
+                    
+                    // 1. Draw three position finder patterns
+                    drawFinderPattern(0, 0); // Top-left
+                    drawFinderPattern(0, gridSize - 7); // Top-right
+                    drawFinderPattern(gridSize - 7, 0); // Bottom-left
+                    
+                    // 2. Draw alignment pattern
+                    for (let r = 0; r < 5; r++) {
+                        for (let c = 0; c < 5; c++) {
+                            const isBorder = (r === 0 || r === 4 || c === 0 || c === 4);
+                            const isCenter = (r === 2 && c === 2);
+                            if (isBorder || isCenter) {
+                                    ctx.fillRect(offset + (gridSize - 9 + c) * cellSize, offset + (gridSize - 9 + r) * cellSize, cellSize, cellSize);
+                            }
+                        }
+                    }
+                    
+                    // 3. Generate deterministic pseudo-random modules based on text hash
+                    let hash = 0;
+                    for (let i = 0; i < text.length; i++) {
+                        hash = ((hash << 5) - hash) + text.charCodeAt(i);
+                        hash |= 0;
+                    }
+                    
+                    let prngState = Math.abs(hash || 123456789);
+                    function nextPseudoRandom() {
+                        prngState = (1103515245 * prngState + 12345) % 2147483648;
+                        return prngState / 2147483648;
+                    }
+                    
+                    for (let r = 0; r < gridSize; r++) {
+                        for (let c = 0; c < gridSize; c++) {
+                            const isTopLeft = (r < 8 && c < 8);
+                            const isTopRight = (r < 8 && c >= gridSize - 8);
+                            const isBottomLeft = (r >= gridSize - 8 && c < 8);
+                            const isAlignment = (r >= gridSize - 10 && r < gridSize - 4 && c >= gridSize - 10 && c < gridSize - 4);
+                            
+                            if (isTopLeft || isTopRight || isBottomLeft || isAlignment) {
+                                continue;
+                            }
+                            
+                            if (nextPseudoRandom() < 0.5) {
+                                drawCell(r, c);
+                            }
+                        }
+                    }
+                    
+                    // 4. Draw tiny offline text banner in center
+                    ctx.fillStyle = lightColor;
+                    ctx.fillRect(50, 110, 150, 30);
+                    ctx.strokeStyle = darkColor;
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(50, 110, 150, 30);
+                    
+                    ctx.fillStyle = darkColor;
+                    ctx.font = "bold 9px sans-serif";
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+                    ctx.fillText("QR OFFLINE (SIMULATED)", 125, 125);
+                    
+                    resolve(canvas.toDataURL());
+                });
+            }
+        };
+    }
+
+    
     // Constants
     const PX_PER_MM = 3.779527559; // Scale factor (1mm at 96 DPI)
     const PX_PER_INCH = 96.0;

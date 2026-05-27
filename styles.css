@@ -49,6 +49,11 @@ html[data-theme="light"] {
     --card-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
 }
 
+/* Global Utility Helper Classes */
+.hidden {
+    display: none !important;
+}
+
 /* Core Reset */
 * {
     box-sizing: border-box;

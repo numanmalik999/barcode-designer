@@ -722,7 +722,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         history: [0, 0, 0, 0, 0, 0, 0]
                     };
                     state.dynamicLinks.push(linkItem);
-                    localStorage.setItem("scanforge_dynamic_links", JSON.stringify(state.dynamicLinks));
+                    saveDynamicLinkToDatabase(linkItem);
                 }
                 
                 if (elements.qrDynamicTarget) {
@@ -974,7 +974,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 let linkItem = state.dynamicLinks.find(l => l.code === code);
                 if (linkItem) {
                     linkItem.dest = elements.qrDynamicTarget.value.trim();
-                    localStorage.setItem("scanforge_dynamic_links", JSON.stringify(state.dynamicLinks));
+                    saveDynamicLinkToDatabase(linkItem);
                     renderAnalyticsTab();
                 }
             });
@@ -2943,7 +2943,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 const newDest = input.value.trim();
                 if (newDest) {
                     lnk.dest = newDest;
-                    localStorage.setItem("scanforge_dynamic_links", JSON.stringify(state.dynamicLinks));
+                    saveDynamicLinkToDatabase(lnk);
                     
                     // If this matches the currently active visual QR target URL, update it!
                     const itemCodeId = 1000 + (state.selectedItemId || 1);
@@ -3020,7 +3020,7 @@ document.addEventListener("DOMContentLoaded", () => {
             linkItem.history[6]++; // increment today's scan spike!
             
             // Save state
-            localStorage.setItem("scanforge_dynamic_links", JSON.stringify(state.dynamicLinks));
+            saveDynamicLinkToDatabase(linkItem);
             
             // Re-render Analytics
             renderAnalyticsTab();
@@ -3065,6 +3065,219 @@ document.addEventListener("DOMContentLoaded", () => {
             osc.stop(audioCtx.currentTime + 0.12);
         } catch (e) {
             console.log("Scan Audio beep synthesis failed", e);
+        }
+    }
+
+    // --- Google Authentication & Lock Gateway Helpers ---
+
+    // Synchronize authentication UI widgets and lock overlays across the application
+    function syncAuthUI() {
+        if (state.isAuthenticated && state.userProfile) {
+            // User is authenticated
+            if (elements.btnHeaderLogin) elements.btnHeaderLogin.classList.add("hidden");
+            if (elements.headerUserProfile) elements.headerUserProfile.classList.remove("hidden");
+            
+            // Draw profile initials
+            if (elements.headerUserAvatar) {
+                elements.headerUserAvatar.textContent = state.userProfile.initials || "US";
+            }
+            if (elements.dropdownUserName) {
+                elements.dropdownUserName.textContent = state.userProfile.name || "";
+            }
+            if (elements.dropdownUserEmail) {
+                elements.dropdownUserEmail.textContent = state.userProfile.email || "";
+            }
+            
+            // Remove design dynamic QR input locked gateways
+            if (elements.qrDynamicLockOverlay) elements.qrDynamicLockOverlay.classList.add("hidden");
+            if (elements.qrDynamicFieldsAuth) elements.qrDynamicFieldsAuth.classList.remove("hidden");
+            
+            // Remove analytics locked gateways
+            if (elements.analyticsLockOverlay) elements.analyticsLockOverlay.classList.add("hidden");
+            if (elements.analyticsContentAuth) elements.analyticsContentAuth.classList.remove("hidden");
+            
+            // Database status badge synchronization
+            if (elements.dbStatusText) {
+                if (state.firebaseConfigured) {
+                    elements.dbStatusText.textContent = "Connected to Live Google Cloud Firestore";
+                    const badgeDot = document.querySelector("#db-status-container .pulse-dot");
+                    if (badgeDot) {
+                        badgeDot.style.backgroundColor = "var(--accent-success)";
+                        badgeDot.className = "pulse-dot pulse-green";
+                    }
+                } else {
+                    elements.dbStatusText.textContent = "Demo Sandbox Mode (Local Sync)";
+                    const badgeDot = document.querySelector("#db-status-container .pulse-dot");
+                    if (badgeDot) {
+                        badgeDot.style.backgroundColor = "var(--accent-warning, #f59e0b)";
+                        badgeDot.className = "pulse-dot pulse-amber";
+                    }
+                }
+            }
+        } else {
+            // User is anonymous (Logged out)
+            if (elements.btnHeaderLogin) elements.btnHeaderLogin.classList.remove("hidden");
+            if (elements.headerUserProfile) elements.headerUserProfile.classList.add("hidden");
+            
+            // Restore locked gateways to block elements
+            if (elements.qrDynamicLockOverlay) elements.qrDynamicLockOverlay.classList.remove("hidden");
+            if (elements.qrDynamicFieldsAuth) elements.qrDynamicFieldsAuth.classList.add("hidden");
+            
+            if (elements.analyticsLockOverlay) elements.analyticsLockOverlay.classList.remove("hidden");
+            if (elements.analyticsContentAuth) elements.analyticsContentAuth.classList.add("hidden");
+        }
+    }
+
+    // Opens the simulated Google Account selector dialog popup
+    function triggerGoogleLogin() {
+        if (elements.googleAuthModal) {
+            elements.googleAuthModal.style.display = "flex";
+            
+            // Reset view states inside modal
+            if (elements.googleAuthAccountsView) elements.googleAuthAccountsView.style.display = "flex";
+            if (elements.googleAuthLoader) elements.googleAuthLoader.classList.add("hidden");
+            if (elements.googleAuthCustomFields) elements.googleAuthCustomFields.classList.add("hidden");
+            
+            // Reset custom input values
+            if (elements.inputCustomEmail) elements.inputCustomEmail.value = "";
+            if (elements.inputCustomName) elements.inputCustomName.value = "";
+        }
+    }
+
+    // Processes account selection transition, saves credentials, chime tone trigger, and closes popup
+    function authenticateGoogleAccount(name, email, initials) {
+        // Show simulated authorization spinner spinner
+        if (elements.googleAuthAccountsView) elements.googleAuthAccountsView.style.display = "none";
+        if (elements.googleAuthCustomFields) elements.googleAuthCustomFields.classList.add("hidden");
+        if (elements.googleAuthLoader) elements.googleAuthLoader.classList.remove("hidden");
+        
+        // Add 900ms of visual latency to feel authentic and professional
+        setTimeout(() => {
+            state.isAuthenticated = true;
+            state.userProfile = {
+                name: name,
+                email: email,
+                initials: initials
+            };
+            
+            // Persist session locally
+            localStorage.setItem("scanforge_user_session", JSON.stringify(state.userProfile));
+            
+            // If live Firestore is active, save user meta block
+            if (state.firebaseConfigured && typeof firebase !== "undefined") {
+                try {
+                    const db = firebase.firestore();
+                    db.collection("users").doc(email).set({
+                        name: name,
+                        email: email,
+                        lastLogin: firebase.firestore.FieldValue.serverTimestamp()
+                    }, { merge: true }).catch(err => {
+                        console.warn("ScanForge: Could not write user session metadata to Firestore collection.", err);
+                    });
+                    
+                    // Upload all local offline storage links to Firestore database so data is preserved!
+                    state.dynamicLinks.forEach(lnk => {
+                        db.collection("dynamic_links").doc(lnk.code).set(lnk, { merge: true });
+                    });
+                } catch (e) {
+                    console.log("Firestore session logging failed", e);
+                }
+            }
+            
+            // Play synthesized verification success chime
+            playAuthSuccessSound();
+            
+            // Close dialogue modal overlay
+            if (elements.googleAuthModal) elements.googleAuthModal.style.display = "none";
+            
+            // Synchronize layouts and unlock screens!
+            syncAuthUI();
+            
+            // Refresh Active preview & render analytics
+            if (state.symbology === "QR_DYNAMIC") {
+                handleQrSubformChange();
+            } else {
+                renderActivePreview();
+            }
+            renderAnalyticsTab();
+            
+        }, 900);
+    }
+
+    // Logs the user out of the session, clears credentials cache, and re-locks overlays
+    function logout() {
+        if (confirm("Are you sure you want to sign out from ScanForge?")) {
+            state.isAuthenticated = false;
+            state.userProfile = null;
+            
+            localStorage.removeItem("scanforge_user_session");
+            
+            // Re-render interfaces to apply lockouts immediately
+            syncAuthUI();
+            
+            // If user has the dynamic QR tab open or selected, refresh preview
+            if (state.symbology === "QR_DYNAMIC") {
+                renderActivePreview();
+            }
+            
+            // Automatically close dropdown panel block
+            if (elements.headerProfileDropdown) {
+                elements.headerProfileDropdown.classList.add("hidden");
+            }
+        }
+    }
+
+    // Synthesize beautiful professional dual-pitch unlock confirmation sound
+    function playAuthSuccessSound() {
+        try {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            const audioCtx = new AudioContextClass();
+            
+            // Chime 1: C5 (523.25 Hz)
+            const osc1 = audioCtx.createOscillator();
+            const gain1 = audioCtx.createGain();
+            osc1.type = "sine";
+            osc1.frequency.setValueAtTime(523.25, audioCtx.currentTime);
+            gain1.gain.setValueAtTime(0.06, audioCtx.currentTime);
+            gain1.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.18);
+            osc1.connect(gain1);
+            gain1.connect(audioCtx.destination);
+            osc1.start();
+            osc1.stop(audioCtx.currentTime + 0.18);
+            
+            // Chime 2: E5 (659.25 Hz) after 90ms (lovely major third chime)
+            setTimeout(() => {
+                const osc2 = audioCtx.createOscillator();
+                const gain2 = audioCtx.createGain();
+                osc2.type = "sine";
+                osc2.frequency.setValueAtTime(659.25, audioCtx.currentTime);
+                gain2.gain.setValueAtTime(0.06, audioCtx.currentTime);
+                gain2.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.28);
+                osc2.connect(gain2);
+                gain2.connect(audioCtx.destination);
+                osc2.start();
+                osc2.stop(audioCtx.currentTime + 0.28);
+            }, 90);
+        } catch (e) {
+            console.log("Scan Audio Auth success chime synthesis failed", e);
+        }
+    }
+
+    // Synchronize dynamic link database persistence (Local vs Firestore)
+    function saveDynamicLinkToDatabase(lnk) {
+        // 1. Save in local storage registry
+        localStorage.setItem("scanforge_dynamic_links", JSON.stringify(state.dynamicLinks));
+        
+        // 2. Synchronize to Firestore live database if configured
+        if (state.firebaseConfigured && typeof firebase !== "undefined") {
+            try {
+                const db = firebase.firestore();
+                db.collection("dynamic_links").doc(lnk.code).set(lnk)
+                  .then(() => console.log(`ScanForge: Dynamic link ${lnk.code} synchronized to Firestore.`))
+                  .catch(err => console.error("ScanForge Firestore write error:", err));
+            } catch (e) {
+                console.warn("ScanForge Firestore connection lost:", e);
+            }
         }
     }
 

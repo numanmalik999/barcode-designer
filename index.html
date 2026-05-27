@@ -1,23 +1,27 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="dark">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ScanForge - Premium Custom Barcode & QR Designer</title>
-    
+
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
-    
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap"
+        rel="stylesheet">
+
     <!-- Custom Style -->
     <link rel="stylesheet" href="styles.css">
-    
+
     <!-- JsBarcode Library via CDN -->
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
     <!-- QRCode Generator Library via CDN -->
-    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+    <script src="/qrcode.min.js"></script>
 </head>
+
 <body>
     <div class="app-container single-mode-active" id="app-container-el">
         <!-- Top Navigation Bar -->
@@ -25,31 +29,38 @@
             <div class="header-logo">
                 <div class="logo-icon">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <rect x="2" y="4" width="2" height="16" fill="currentColor"/>
-                        <rect x="6" y="4" width="3" height="16" fill="currentColor"/>
-                        <rect x="11" y="4" width="1" height="16" fill="currentColor"/>
-                        <rect x="14" y="4" width="4" height="16" fill="currentColor"/>
-                        <rect x="20" y="4" width="2" height="16" fill="currentColor"/>
+                        <rect x="2" y="4" width="2" height="16" fill="currentColor" />
+                        <rect x="6" y="4" width="3" height="16" fill="currentColor" />
+                        <rect x="11" y="4" width="1" height="16" fill="currentColor" />
+                        <rect x="14" y="4" width="4" height="16" fill="currentColor" />
+                        <rect x="20" y="4" width="2" height="16" fill="currentColor" />
                     </svg>
                 </div>
                 <h1>ScanForge <span class="badge">v1.2</span></h1>
             </div>
-            
+
             <!-- Modular Workspace Mode selector -->
             <div class="workspace-modes">
                 <button id="btn-mode-single" class="mode-tab btn active" title="Design and print one label instantly">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                        <line x1="9" y1="3" x2="9" y2="21" />
+                    </svg>
                     Single Label Designer
                 </button>
                 <button id="btn-mode-batch" class="mode-tab btn" title="Print multiple barcodes using spreadsheet data">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h18v18H3zM21 9H3M21 15H3M12 3v18"/></svg>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M3 3h18v18H3zM21 9H3M21 15H3M12 3v18" />
+                    </svg>
                     Batch Spreadsheet Matrix
                 </button>
             </div>
-            
+
             <div class="header-actions">
-                <button id="theme-toggle" class="btn btn-secondary icon-only" title="Toggle Theme" aria-label="Toggle Theme">
-                    <svg class="sun-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <button id="theme-toggle" class="btn btn-secondary icon-only" title="Toggle Theme"
+                    aria-label="Toggle Theme">
+                    <svg class="sun-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="12" cy="12" r="5"></circle>
                         <line x1="12" y1="1" x2="12" y2="3"></line>
                         <line x1="12" y1="21" x2="12" y2="23"></line>
@@ -60,7 +71,8 @@
                         <line x1="4.22" y1="19.72" x2="5.64" y2="18.30"></line>
                         <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
                     </svg>
-                    <svg class="moon-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <svg class="moon-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
                     </svg>
                 </button>
@@ -69,20 +81,33 @@
 
         <!-- Main Workspace Grid -->
         <main class="app-workspace">
-            
+
             <!-- Left Panel: Sidebar Editor Controls -->
             <aside class="sidebar-panel">
                 <div class="tabs-nav">
                     <button class="tab-btn active" data-tab="design">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                        </svg>
                         Design
                     </button>
                     <button class="tab-btn" data-tab="layout">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                            <line x1="9" y1="3" x2="9" y2="21" />
+                            <line x1="15" y1="3" x2="15" y2="21" />
+                        </svg>
                         Size & Grid
                     </button>
                     <button class="tab-btn" data-tab="printing">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <polyline points="6 9 6 2 18 2 18 9" />
+                            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                            <rect x="6" y="14" width="12" height="8" />
+                        </svg>
                         Printer Setup
                     </button>
                 </div>
@@ -93,12 +118,17 @@
                     <!-- Section: Core Data -->
                     <div class="control-group">
                         <h3>1. Code Source Data</h3>
-                        
+
                         <div class="form-field">
                             <label>Code Category</label>
-                            <div class="segment-control" id="code-category-control" style="display: grid; grid-template-columns: 1fr 1fr; background: var(--bg-input); padding: 4px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 12px;">
-                                <button type="button" class="segment-btn active" data-category="barcode" style="background: var(--accent-color); border: none; border-radius: 6px; padding: 6px; font-size: 0.8rem; font-weight: 600; color: white; cursor: pointer; transition: all 0.2s;">Linear Barcode</button>
-                                <button type="button" class="segment-btn" data-category="qrcode" style="background: transparent; border: none; border-radius: 6px; padding: 6px; font-size: 0.8rem; font-weight: 500; color: var(--text-secondary); cursor: pointer; transition: all 0.2s;">2D QR Code</button>
+                            <div class="segment-control" id="code-category-control"
+                                style="display: grid; grid-template-columns: 1fr 1fr; background: var(--bg-input); padding: 4px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 12px;">
+                                <button type="button" class="segment-btn active" data-category="barcode"
+                                    style="background: var(--accent-color); border: none; border-radius: 6px; padding: 6px; font-size: 0.8rem; font-weight: 600; color: white; cursor: pointer; transition: all 0.2s;">Linear
+                                    Barcode</button>
+                                <button type="button" class="segment-btn" data-category="qrcode"
+                                    style="background: transparent; border: none; border-radius: 6px; padding: 6px; font-size: 0.8rem; font-weight: 500; color: var(--text-secondary); cursor: pointer; transition: all 0.2s;">2D
+                                    QR Code</button>
                             </div>
                         </div>
 
@@ -120,7 +150,8 @@
                             </div>
                             <div class="form-field" id="barcode-value-group" style="margin-top: 10px;">
                                 <label for="barcode-value" id="barcode-value-label">Barcode Value / Data</label>
-                                <input type="text" id="barcode-value" value="BF-987654" placeholder="Enter barcode data">
+                                <input type="text" id="barcode-value" value="BF-987654"
+                                    placeholder="Enter barcode data">
                             </div>
                             <div class="form-row" style="margin-top: 10px;">
                                 <div class="form-field" style="grid-column: span 2;">
@@ -144,18 +175,21 @@
                                     <option value="QR_EMAIL">QR Code - Email Draft</option>
                                 </select>
                             </div>
-                            
+
                             <!-- Dynamic QR Sub-forms (SSID, Email fields etc.) -->
-                            <div id="qr-dynamic-inputs" class="hidden" style="margin-top: 10px; padding: 12px; background: rgba(var(--accent-rgb), 0.04); border: 1px solid var(--border-color); border-radius: 6px; display: flex; flex-direction: column; gap: 8px;">
+                            <div id="qr-dynamic-inputs" class="hidden"
+                                style="margin-top: 10px; padding: 12px; background: rgba(var(--accent-rgb), 0.04); border: 1px solid var(--border-color); border-radius: 6px; display: flex; flex-direction: column; gap: 8px;">
                                 <!-- Wi-Fi Sub-form -->
                                 <div id="qr-subform-wifi" class="hidden qr-subform">
                                     <div class="form-field" style="margin-bottom: 8px;">
                                         <label for="qr-wifi-ssid">Network SSID (Name)</label>
-                                        <input type="text" id="qr-wifi-ssid" value="MyHomeWiFi" placeholder="e.g. HomeNet">
+                                        <input type="text" id="qr-wifi-ssid" value="MyHomeWiFi"
+                                            placeholder="e.g. HomeNet">
                                     </div>
                                     <div class="form-field" style="margin-bottom: 8px;">
                                         <label for="qr-wifi-pass">Password</label>
-                                        <input type="text" id="qr-wifi-pass" value="SuperSecret123" placeholder="WPA Password">
+                                        <input type="text" id="qr-wifi-pass" value="SuperSecret123"
+                                            placeholder="WPA Password">
                                     </div>
                                     <div class="form-field">
                                         <label for="qr-wifi-sec">Security Type</label>
@@ -166,32 +200,38 @@
                                         </select>
                                     </div>
                                 </div>
-                                
+
                                 <!-- SMS Sub-form -->
                                 <div id="qr-subform-sms" class="hidden qr-subform">
                                     <div class="form-field" style="margin-bottom: 8px;">
                                         <label for="qr-sms-phone">Phone Number</label>
-                                        <input type="text" id="qr-sms-phone" value="+1234567890" placeholder="e.g. +14155552671">
+                                        <input type="text" id="qr-sms-phone" value="+1234567890"
+                                            placeholder="e.g. +14155552671">
                                     </div>
                                     <div class="form-field">
                                         <label for="qr-sms-msg">SMS Message</label>
-                                        <input type="text" id="qr-sms-msg" value="Hello! Let me know if you got this." placeholder="Type message body">
+                                        <input type="text" id="qr-sms-msg" value="Hello! Let me know if you got this."
+                                            placeholder="Type message body">
                                     </div>
                                 </div>
-                                
+
                                 <!-- Email Sub-form -->
                                 <div id="qr-subform-email" class="hidden qr-subform">
                                     <div class="form-field" style="margin-bottom: 8px;">
                                         <label for="qr-email-to">Recipient Email</label>
-                                        <input type="text" id="qr-email-to" value="support@barcodeforge.com" placeholder="e.g. mail@example.com">
+                                        <input type="text" id="qr-email-to" value="support@barcodeforge.com"
+                                            placeholder="e.g. mail@example.com">
                                     </div>
                                     <div class="form-field" style="margin-bottom: 8px;">
                                         <label for="qr-email-sub">Subject</label>
-                                        <input type="text" id="qr-email-sub" value="Custom Barcode Request" placeholder="e.g. Feedback">
+                                        <input type="text" id="qr-email-sub" value="Custom Barcode Request"
+                                            placeholder="e.g. Feedback">
                                     </div>
                                     <div class="form-field">
                                         <label for="qr-email-body">Email Body</label>
-                                        <input type="text" id="qr-email-body" value="Please see details of the custom order." placeholder="Type message content">
+                                        <input type="text" id="qr-email-body"
+                                            value="Please see details of the custom order."
+                                            placeholder="Type message content">
                                     </div>
                                 </div>
                             </div>
@@ -203,21 +243,35 @@
                         <div class="group-header">
                             <h3>2. Custom Headers & Footers</h3>
                         </div>
-                        <p class="settings-hint" style="margin-bottom: 12px;">Add unlimited headers (above barcode) or footers (below barcode) with individual styles.</p>
-                        
+                        <p class="settings-hint" style="margin-bottom: 12px;">Add unlimited headers (above barcode) or
+                            footers (below barcode) with individual styles.</p>
+
                         <!-- LIST OF DYNAMIC FIELDS (Populated by JS) -->
                         <div id="dynamic-fields-list" class="dynamic-fields-container">
                             <!-- Filled programmatically -->
                         </div>
 
                         <!-- Separate Add Header / Add Footer Buttons -->
-                        <div class="field-buttons-row" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px;">
-                            <button class="btn btn-secondary" id="btn-add-header" style="padding: 6px 8px; font-size: 0.8rem; height: 32px;" title="Add text element above the barcode">
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="vertical-align: middle; margin-right: 2px;"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        <div class="field-buttons-row"
+                            style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px;">
+                            <button class="btn btn-secondary" id="btn-add-header"
+                                style="padding: 6px 8px; font-size: 0.8rem; height: 32px;"
+                                title="Add text element above the barcode">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2.5" style="vertical-align: middle; margin-right: 2px;">
+                                    <line x1="12" y1="5" x2="12" y2="19" />
+                                    <line x1="5" y1="12" x2="19" y2="12" />
+                                </svg>
                                 + Add Header
                             </button>
-                            <button class="btn btn-secondary" id="btn-add-footer" style="padding: 6px 8px; font-size: 0.8rem; height: 32px;" title="Add text element below the barcode">
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="vertical-align: middle; margin-right: 2px;"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                            <button class="btn btn-secondary" id="btn-add-footer"
+                                style="padding: 6px 8px; font-size: 0.8rem; height: 32px;"
+                                title="Add text element below the barcode">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2.5" style="vertical-align: middle; margin-right: 2px;">
+                                    <line x1="12" y1="5" x2="12" y2="19" />
+                                    <line x1="5" y1="12" x2="19" y2="12" />
+                                </svg>
                                 + Add Footer
                             </button>
                         </div>
@@ -245,11 +299,13 @@
                         <div class="form-row">
                             <div class="form-field">
                                 <label for="barcode-offset-x">Horizontal Offset (Shift %)</label>
-                                <input type="number" id="barcode-offset-x" min="0" max="100" value="10" placeholder="e.g. 10 or 50">
+                                <input type="number" id="barcode-offset-x" min="0" max="100" value="10"
+                                    placeholder="e.g. 10 or 50">
                             </div>
                             <div class="form-field" id="barcode-offset-field">
                                 <label for="barcode-offset-y">Vertical Offset (Shift %)</label>
-                                <input type="number" id="barcode-offset-y" min="0" max="100" value="28" placeholder="e.g. 20 or 50">
+                                <input type="number" id="barcode-offset-y" min="0" max="100" value="28"
+                                    placeholder="e.g. 20 or 50">
                             </div>
                         </div>
                         <div class="form-row" id="barcode-text-size-row">
@@ -279,20 +335,38 @@
                     <!-- Section: Data Import, Export & Sequence -->
                     <div class="control-group">
                         <h3>4. Data, CSV & Sequence Operations</h3>
-                        <p class="settings-hint" style="margin-bottom: 12px;">Quickly import external CSV files, export the current dataset, or generate sequential barcode items.</p>
-                        
+                        <p class="settings-hint" style="margin-bottom: 12px;">Quickly import external CSV files, export
+                            the current dataset, or generate sequential barcode items.</p>
+
                         <div style="display: grid; grid-template-columns: 1fr; gap: 8px;">
-                            <button class="btn btn-secondary" id="sidebar-btn-open-sequence" title="Bulk Create Custom Sequences">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle; margin-right: 4px;"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                            <button class="btn btn-secondary" id="sidebar-btn-open-sequence"
+                                title="Bulk Create Custom Sequences">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2" style="vertical-align: middle; margin-right: 4px;">
+                                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                                    <path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                                </svg>
                                 Generate Sequence
                             </button>
                             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-                                <button class="btn btn-secondary" id="sidebar-btn-csv-import" title="Import barcode data from a CSV file">
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle; margin-right: 4px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                                <button class="btn btn-secondary" id="sidebar-btn-csv-import"
+                                    title="Import barcode data from a CSV file">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2" style="vertical-align: middle; margin-right: 4px;">
+                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                                        <polyline points="17 8 12 3 7 8" />
+                                        <line x1="12" y1="3" x2="12" y2="15" />
+                                    </svg>
                                     Import CSV
                                 </button>
-                                <button class="btn btn-secondary" id="sidebar-btn-csv-export" title="Export barcodes and fields to a CSV file">
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle; margin-right: 4px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                                <button class="btn btn-secondary" id="sidebar-btn-csv-export"
+                                    title="Export barcodes and fields to a CSV file">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2" style="vertical-align: middle; margin-right: 4px;">
+                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                                        <polyline points="7 10 12 15 17 10" />
+                                        <line x1="12" y1="3" x2="12" y2="15" />
+                                    </svg>
                                     Export CSV
                                 </button>
                             </div>
@@ -385,7 +459,8 @@
 
                     <div id="print-roll-settings" class="control-group">
                         <h3>Roll Printer Settings</h3>
-                        <p class="settings-hint">Outputs exactly one label per page matching physical label size. Ensure your printer driver is configured to the identical physical roll size.</p>
+                        <p class="settings-hint">Outputs exactly one label per page matching physical label size. Ensure
+                            your printer driver is configured to the identical physical roll size.</p>
                     </div>
 
                     <div id="print-grid-settings" class="control-group hidden">
@@ -397,7 +472,8 @@
                                 <option value="a4-3x7">A4 Sheet: 3 Columns x 7 Rows (21 Labels)</option>
                                 <option value="a4-4x10">A4 Sheet: 4 Columns x 10 Rows (40 Labels)</option>
                                 <option value="letter-2x5">Letter Sheet: 2 Columns x 5 Rows (10 Labels)</option>
-                                <option value="letter-3x10">Letter Sheet: 3 Columns x 10 Rows (30 Labels - Avery 5160)</option>
+                                <option value="letter-3x10">Letter Sheet: 3 Columns x 10 Rows (30 Labels - Avery 5160)
+                                </option>
                             </select>
                         </div>
                         <div class="form-row">
@@ -445,12 +521,21 @@
             <section class="canvas-panel">
                 <div class="canvas-toolbar">
                     <div class="zoom-controls">
-                        <button id="btn-zoom-out" class="btn btn-secondary icon-only" title="Zoom Out" aria-label="Zoom Out">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        <button id="btn-zoom-out" class="btn btn-secondary icon-only" title="Zoom Out"
+                            aria-label="Zoom Out">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <line x1="5" y1="12" x2="19" y2="12" />
+                            </svg>
                         </button>
                         <span id="zoom-indicator">100%</span>
-                        <button id="btn-zoom-in" class="btn btn-secondary icon-only" title="Zoom In" aria-label="Zoom In">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        <button id="btn-zoom-in" class="btn btn-secondary icon-only" title="Zoom In"
+                            aria-label="Zoom In">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <line x1="12" y1="5" x2="12" y2="19" />
+                                <line x1="5" y1="12" x2="19" y2="12" />
+                            </svg>
                         </button>
                         <button id="btn-zoom-fit" class="btn btn-secondary" title="Fit Screen">Fit Screen</button>
                     </div>
@@ -458,9 +543,11 @@
                     <!-- Direct Single Print Trigger -->
                     <div class="direct-print-actions">
                         <button id="btn-print-single" class="btn btn-primary">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <polyline points="6 9 6 2 18 2 18 9"></polyline>
-                                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2">
+                                </path>
                                 <rect x="6" y="14" width="12" height="8"></rect>
                             </svg>
                             <span>Print This Label</span>
@@ -473,22 +560,23 @@
                     <div class="ruler ruler-h" id="ruler-h"></div>
                     <!-- Vertical Ruler -->
                     <div class="ruler ruler-v" id="ruler-v"></div>
-                    
+
                     <!-- Physical Canvas Container -->
                     <div class="label-wrapper" id="label-wrapper">
                         <!-- Visual representation of physical card -->
                         <div class="label-card" id="label-card">
                             <!-- Barcode SVG Container -->
-                             <div class="barcode-container" id="barcode-container-el">
+                            <div class="barcode-container" id="barcode-container-el">
                                 <svg id="barcode-element"></svg>
                                 <img id="qrcode-element" class="hidden" alt="QR Code Preview">
-                                <div id="barcode-error-msg" class="barcode-error hidden">Invalid barcode data for current format</div>
+                                <div id="barcode-error-msg" class="barcode-error hidden">Invalid barcode data for
+                                    current format</div>
                             </div>
                             <!-- Dynamic absolute fields are rendered directly here by JS -->
                         </div>
                     </div>
                 </div>
-                
+
                 <div class="canvas-footer">
                     <span id="label-dimension-display">Size: 70.0mm x 30.0mm</span>
                     <span id="dpi-scale-display">Viewport DPI Scale: 100%</span>
@@ -500,7 +588,8 @@
         <footer class="app-bottom-panel collapsed" id="bottom-panel">
             <div class="panel-header">
                 <div class="panel-title" id="panel-toggle-btn">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" id="panel-toggle-icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        id="panel-toggle-icon">
                         <polyline points="18 15 12 9 6 15"></polyline>
                     </svg>
                     <h2>Batch Spreadsheet Matrix (<span id="batch-count">1</span> Items loaded)</h2>
@@ -508,27 +597,48 @@
                 <div class="panel-actions">
                     <!-- Custom Sequence Generator -->
                     <button class="btn btn-secondary" id="btn-open-sequence" title="Bulk Create Custom Sequences">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                            <path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                        </svg>
                         Generate Sequence
                     </button>
-                    
+
                     <!-- CSV Operations -->
                     <div class="csv-upload-wrapper" style="display: flex; gap: 8px;">
                         <input type="file" id="csv-file-input" accept=".csv,.txt" style="display: none;">
-                        <button class="btn btn-secondary" id="btn-csv-trigger" title="Import barcode data from a CSV file">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                        <button class="btn btn-secondary" id="btn-csv-trigger"
+                            title="Import barcode data from a CSV file">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                                <polyline points="17 8 12 3 7 8" />
+                                <line x1="12" y1="3" x2="12" y2="15" />
+                            </svg>
                             Import CSV
                         </button>
-                        <button class="btn btn-secondary" id="btn-csv-export" title="Export barcodes and fields to a CSV file">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                        <button class="btn btn-secondary" id="btn-csv-export"
+                            title="Export barcodes and fields to a CSV file">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                                <polyline points="7 10 12 15 17 10" />
+                                <line x1="12" y1="3" x2="12" y2="15" />
+                            </svg>
                             Export CSV
                         </button>
                     </div>
-                    
+
                     <!-- Actions -->
                     <button class="btn btn-secondary" id="btn-clear-batch">Clear All</button>
                     <button class="btn btn-primary" id="btn-print-batch">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2 2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <polyline points="6 9 6 2 18 2 18 9" />
+                            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2 2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                            <rect x="6" y="14" width="12" height="8" />
+                        </svg>
                         <span>Print Batch</span>
                     </button>
                 </div>
@@ -538,7 +648,8 @@
                 <!-- CSV Drag and Drop Zone Overlay -->
                 <div class="drag-drop-zone" id="csv-drop-zone">
                     <div class="zone-content">
-                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                             <polyline points="14 2 14 8 20 8"></polyline>
                             <line x1="12" y1="18" x2="12" y2="12"></line>
@@ -561,7 +672,7 @@
                             </tbody>
                         </table>
                     </div>
-                    
+
                     <!-- Right: Quick Manual Inserter -->
                     <div class="manual-entry-sidebar">
                         <div class="sidebar-block" id="block-manual">
@@ -570,13 +681,14 @@
                                 <label>Barcode Value</label>
                                 <input type="text" id="manual-data" placeholder="Barcode value (e.g. 12345)">
                             </div>
-                            
+
                             <!-- Dynamic inputs container based on current fields -->
                             <div id="manual-dynamic-fields-inputs">
                                 <!-- Populated dynamically by JS -->
                             </div>
-                            
-                            <button class="btn btn-secondary btn-full" id="btn-add-manual" style="margin-top: 10px;">Add to Batch</button>
+
+                            <button class="btn btn-secondary btn-full" id="btn-add-manual" style="margin-top: 10px;">Add
+                                to Batch</button>
                         </div>
                     </div>
                 </div>
@@ -592,8 +704,9 @@
                 <button class="modal-close" id="btn-close-modal">&times;</button>
             </div>
             <div class="modal-body">
-                <p class="modal-description">Create a batch of incremental barcodes in bulk by defining a pattern, prefix, starting serial, and count.</p>
-                
+                <p class="modal-description">Create a batch of incremental barcodes in bulk by defining a pattern,
+                    prefix, starting serial, and count.</p>
+
                 <div class="form-row">
                     <div class="form-field">
                         <label for="seq-prefix">Prefix Text</label>
@@ -604,7 +717,7 @@
                         <input type="text" id="seq-suffix" value="" placeholder="e.g. -A">
                     </div>
                 </div>
-                
+
                 <div class="form-row">
                     <div class="form-field">
                         <label for="seq-start">Start Sequence Number</label>
@@ -612,7 +725,8 @@
                     </div>
                     <div class="form-field">
                         <label for="seq-digits">Digit Padding</label>
-                        <input type="number" id="seq-digits" min="1" max="10" value="4" title="Number of digits (zeros will be padded)">
+                        <input type="number" id="seq-digits" min="1" max="10" value="4"
+                            title="Number of digits (zeros will be padded)">
                     </div>
                 </div>
 
@@ -647,4 +761,5 @@
     <!-- Application Script -->
     <script src="app.js"></script>
 </body>
+
 </html>

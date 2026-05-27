@@ -29,7 +29,7 @@ document.addEventListener("DOMContentLoaded", () => {
         barcodeValue: "BF-987654",
         symbology: "CODE128",
         barWidth: 2,
-        barHeight: 70,
+        barHeight: 50,
         showText: true, // Display barcode number text under bars
         textSize: 14,
         barcodeColor: "#000000",

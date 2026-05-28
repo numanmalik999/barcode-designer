@@ -451,6 +451,7 @@ document.addEventListener("DOMContentLoaded", () => {
         tabAnalytics: document.getElementById("tab-analytics"),
         qrSubformDynamic: document.getElementById("qr-subform-dynamic"),
         qrDynamicTarget: document.getElementById("qr-dynamic-target"),
+        btnCreateDynamicQr: document.getElementById("btn-create-dynamic-qr"),
         btnTriggerSimulator: document.getElementById("btn-trigger-simulator"),
         simulatorModal: document.getElementById("simulator-modal"),
         btnCloseSimulator: document.getElementById("btn-close-simulator"),
@@ -1059,6 +1060,62 @@ document.addEventListener("DOMContentLoaded", () => {
                     saveDynamicLinkToDatabase(linkItem);
                     renderAnalyticsTab();
                 }
+            });
+        }
+
+        // Create Dynamic QR button listener
+        if (elements.btnCreateDynamicQr) {
+            elements.btnCreateDynamicQr.addEventListener("click", () => {
+                const targetVal = elements.qrDynamicTarget ? elements.qrDynamicTarget.value.trim() : "https://mybusiness.com/promo";
+                if (!targetVal) {
+                    alert("Please enter a valid Destination Target URL.");
+                    return;
+                }
+
+                // Generate next sequential unique link code using maximum current code
+                let maxId = 1000;
+                state.dynamicLinks.forEach(lnk => {
+                    const numPart = parseInt(lnk.code.replace("SF-", ""), 10);
+                    if (!isNaN(numPart) && numPart > maxId) {
+                        maxId = numPart;
+                    }
+                });
+                const nextCodeId = maxId + 1;
+                const code = `SF-${nextCodeId}`;
+
+                const newLinkItem = {
+                    code: code,
+                    dest: targetVal,
+                    scans: 0,
+                    history: [0, 0, 0, 0, 0, 0, 0]
+                };
+
+                state.dynamicLinks.push(newLinkItem);
+                saveDynamicLinkToDatabase(newLinkItem);
+
+                // Update state and active QR to point to this new code
+                state.barcodeValue = `https://barcode-designer-ecru.vercel.app/r/${code.toLowerCase()}`;
+                if (elements.barcodeValueInput) {
+                    elements.barcodeValueInput.value = state.barcodeValue;
+                }
+
+                // Sync spreadsheet matrix item barcode value if in Batch Mode
+                if (state.workspaceMode === "batch" && state.selectedItemId > 0) {
+                    updateActiveItemProperty('barcode', state.barcodeValue);
+                }
+
+                // Render active preview on canvas
+                renderActivePreview();
+
+                // Re-render Analytics Hub UI registry list
+                renderAnalyticsTab();
+
+                // Auto-navigate to Analytics Hub tab to show the new item
+                if (elements.tabBtnAnalytics) {
+                    elements.tabBtnAnalytics.click();
+                }
+
+                alert(`Dynamic QR Code Created Successfully!\nRedirect URL: barcode-designer-ecru.vercel.app/r/${code.toLowerCase()}\nDestination: ${targetVal}`);
             });
         }
 

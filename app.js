@@ -1027,7 +1027,10 @@ document.addEventListener("DOMContentLoaded", () => {
         // Close auth popup modal
         if (elements.btnCloseGoogleAuth) {
             elements.btnCloseGoogleAuth.addEventListener("click", () => {
-                elements.googleAuthModal.style.display = "none";
+                elements.googleAuthModal.classList.remove("active");
+                setTimeout(() => {
+                    elements.googleAuthModal.style.display = "none";
+                }, 250);
             });
         }
 
@@ -3136,6 +3139,7 @@ document.addEventListener("DOMContentLoaded", () => {
     function triggerGoogleLogin() {
         console.log("ScanForge: triggerGoogleLogin() clicked! Modal element =", elements.googleAuthModal);
         if (elements.googleAuthModal) {
+            elements.googleAuthModal.classList.add("active");
             elements.googleAuthModal.style.display = "flex";
             
             // Reset view states inside modal
@@ -3193,7 +3197,12 @@ document.addEventListener("DOMContentLoaded", () => {
             playAuthSuccessSound();
             
             // Close dialogue modal overlay
-            if (elements.googleAuthModal) elements.googleAuthModal.style.display = "none";
+            if (elements.googleAuthModal) {
+                elements.googleAuthModal.classList.remove("active");
+                setTimeout(() => {
+                    elements.googleAuthModal.style.display = "none";
+                }, 250);
+            }
             
             // Synchronize layouts and unlock screens!
             syncAuthUI();

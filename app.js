@@ -493,6 +493,7 @@ document.addEventListener("DOMContentLoaded", () => {
         elements.html.setAttribute("data-theme", initialTheme);
         state.theme = initialTheme;
 
+        console.log("ScanForge: Initializing application controller...");
         setupEventListeners();
         syncInputsFromState();
         setupDragAndDrop();
@@ -2797,6 +2798,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function bindInput(element, stateProp, type = 'string', callback = null) {
+        if (!element) return;
         element.addEventListener("input", (e) => {
             let val = e.target.value;
             if (type === 'number') {
@@ -2810,9 +2812,10 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function bindInputHexColor(pickerEl, hexTextEl, stateProp, callback = null) {
+        if (!pickerEl) return;
         pickerEl.addEventListener("input", (e) => {
             const val = e.target.value;
-            hexTextEl.textContent = val.toUpperCase();
+            if (hexTextEl) hexTextEl.textContent = val.toUpperCase();
             state[stateProp] = val;
             if (callback) callback(val);
         });
@@ -3131,6 +3134,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Opens the simulated Google Account selector dialog popup
     function triggerGoogleLogin() {
+        console.log("ScanForge: triggerGoogleLogin() clicked! Modal element =", elements.googleAuthModal);
         if (elements.googleAuthModal) {
             elements.googleAuthModal.style.display = "flex";
             

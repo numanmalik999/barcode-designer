@@ -212,17 +212,7 @@ document.addEventListener("DOMContentLoaded", () => {
         gridShowCutLines: true,
 
         // Batch Database (Spreadsheet Matrix)
-        batchItems: [
-            {
-                id: 1,
-                barcode: "BF-987654",
-                checked: true,
-                overrides: {
-                    header: "SCANFORGE LABS",
-                    footer: "* PRE-RELEASE VERSION *"
-                }
-            }
-        ],
+        batchItems: [],
 
         // Dynamic Links Registry & Analytics dataset
         dynamicLinks: [],
@@ -728,7 +718,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (elements.qrDynamicTarget) {
                     elements.qrDynamicTarget.value = linkItem.dest;
                 }
-                rawValue = `https://scanforge.io/r/${code.toLowerCase()}`;
+                rawValue = `https://barcode-designer-ecru.vercel.app/r/${code.toLowerCase()}`;
             } else if (symbology === "QR_WIFI") {
                 const ssid = elements.qrWifiSsid.value.trim();
                 const pass = elements.qrWifiPass.value;
@@ -2982,12 +2972,17 @@ document.addEventListener("DOMContentLoaded", () => {
             const card = document.createElement("div");
             card.className = "registry-link-card";
             card.innerHTML = `
-                <div class="registry-link-header">
+                <div class="registry-link-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
                     <span class="registry-link-code">${lnk.code}</span>
-                    <span class="registry-link-scans">📊 <strong>${lnk.scans}</strong> scans</span>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span class="registry-link-scans">📊 <strong>${lnk.scans}</strong> scans</span>
+                        <button class="btn-action-delete btn-delete-link" data-code="${lnk.code}" title="Delete Dynamic QR" style="padding: 4px; line-height: 0; background: none; border: none; cursor: pointer; color: var(--text-secondary); border-radius: 4px;">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle;"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+                        </button>
+                    </div>
                 </div>
                 <div style="font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 4px; word-break: break-all;">
-                    Redirect URL: <span class="font-mono" style="color: var(--accent-color);">scanforge.io/r/${lnk.code.toLowerCase()}</span>
+                    Redirect URL: <span class="font-mono" style="color: var(--accent-color);">barcode-designer-ecru.vercel.app/r/${lnk.code.toLowerCase()}</span>
                 </div>
                 <div class="form-field" style="margin-bottom: 0;">
                     <label style="font-size: 0.7rem;">Destination Target URL</label>
@@ -2998,6 +2993,29 @@ document.addEventListener("DOMContentLoaded", () => {
                 </div>
             `;
             
+            // Bind delete button
+            card.querySelector(".btn-delete-link").addEventListener("click", () => {
+                if (confirm(`Are you sure you want to delete the dynamic QR code redirect for ${lnk.code}?`)) {
+                    // Remove from local state
+                    state.dynamicLinks = state.dynamicLinks.filter(l => l.code !== lnk.code);
+                    localStorage.setItem("scanforge_dynamic_links", JSON.stringify(state.dynamicLinks));
+                    
+                    // Remove from Firestore if configured
+                    if (state.firebaseConfigured && typeof firebase !== "undefined") {
+                        try {
+                            const db = firebase.firestore();
+                            db.collection("dynamic_links").doc(lnk.code).delete()
+                                .then(() => console.log(`ScanForge: Dynamic link ${lnk.code} deleted from Firestore.`))
+                                .catch(err => console.error("ScanForge Firestore delete error:", err));
+                        } catch (e) {
+                            console.warn("ScanForge Firestore delete connection error:", e);
+                        }
+                    }
+                    
+                    renderAnalyticsTab();
+                }
+            });
+
             // Bind inline destination updates
             card.querySelector(".btn-save-dest").addEventListener("click", () => {
                 const input = card.querySelector(".link-target-input");
@@ -3072,7 +3090,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         
         // Display redirecting url in search bar
-        elements.phoneBrowserUrl.textContent = `scanforge.io/r/${code.toLowerCase()}`;
+        elements.phoneBrowserUrl.textContent = `barcode-designer-ecru.vercel.app/r/${code.toLowerCase()}`;
         
         // Simulate Redirect latency, then update stats and load target website
         state.simRedirectTimeout = setTimeout(() => {

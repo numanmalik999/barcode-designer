@@ -20,7 +20,97 @@ document.addEventListener("DOMContentLoaded", () => {
         appId: "1:142304179221:web:1086dbadc10ca7be244a1c",
         measurementId: "G-MV696BY2KW"
     };
-    
+
+    // Client-side dynamic redirection routing
+    const path = window.location.pathname; // e.g. "/r/sf-1001"
+    if (path.startsWith("/r/")) {
+        const code = path.split("/r/")[1].toUpperCase(); // e.g. "SF-1001"
+        handleIncomingRedirect(code);
+        return; // Stop loading normal editing dashboard UI
+    }
+
+    function handleIncomingRedirect(code) {
+        // 1. Render a beautiful full-screen loading state on the page
+        document.body.innerHTML = `
+            <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; background-color: #080c14; color: #f8fafc; font-family: 'Inter', sans-serif;">
+                <div style="text-align: center;">
+                    <div style="display: inline-block; width: 48px; height: 48px; border: 4px solid rgba(59, 130, 246, 0.1); border-top-color: #3b82f6; border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 24px;"></div>
+                    <style>
+                        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+                    </style>
+                    <h2 style="font-family: 'Outfit', sans-serif; font-size: 1.4rem; font-weight: 600; margin-bottom: 8px;">Connecting to Secure Link...</h2>
+                    <p style="color: #94a3b8; font-size: 0.9rem; margin-bottom: 4px;">Dynamic Code: <span style="font-family: monospace; color: #3b82f6; font-weight: 600;">${code}</span></p>
+                    <p style="color: #64748b; font-size: 0.8rem;">You are being redirected securely by ScanForge Labs</p>
+                </div>
+            </div>
+        `;
+        
+        // 2. Fetch destination from Firestore
+        let destinationUrl = "https://barcode-designer-ecru.vercel.app/"; // fallback
+        
+        // Try live database first
+        if (firebaseConfig.apiKey && typeof firebase !== "undefined") {
+            try {
+                firebase.initializeApp(firebaseConfig);
+                const db = firebase.firestore();
+                
+                db.collection("dynamic_links").doc(code).get()
+                    .then((doc) => {
+                        if (doc.exists) {
+                            const data = doc.data();
+                            destinationUrl = data.dest;
+                            
+                            // Increment scan count and history in Firestore
+                            const currentScans = data.scans || 0;
+                            const history = data.history || [0, 0, 0, 0, 0, 0, 0];
+                            history[6]++; // Today's scan count
+                            
+                            db.collection("dynamic_links").doc(code).update({
+                                scans: currentScans + 1,
+                                history: history
+                            }).then(() => {
+                                console.log("ScanForge: Redirect scan count successfully recorded.");
+                                window.location.replace(destinationUrl);
+                            }).catch(() => {
+                                // proceed regardless of logging success
+                                window.location.replace(destinationUrl);
+                            });
+                        } else {
+                            // Link not found, fallback to local storage
+                            console.warn("ScanForge: Code not found in Firestore. Trying local storage fallback.");
+                            const savedLinks = localStorage.getItem("scanforge_dynamic_links");
+                            if (savedLinks) {
+                                const parsed = JSON.parse(savedLinks);
+                                const localLnk = parsed.find(l => l.code === code);
+                                if (localLnk) {
+                                    destinationUrl = localLnk.dest;
+                                }
+                            }
+                            window.location.replace(destinationUrl);
+                        }
+                    })
+                    .catch((err) => {
+                        console.error("ScanForge: Firestore fetch error during redirection.", err);
+                        window.location.replace(destinationUrl);
+                    });
+            } catch (err) {
+                console.error("ScanForge: Firebase initialize exception.", err);
+                window.location.replace(destinationUrl);
+            }
+        } else {
+            // Local fallback if no Firebase config exists
+            const savedLinks = localStorage.getItem("scanforge_dynamic_links");
+            if (savedLinks) {
+                const parsed = JSON.parse(savedLinks);
+                const localLnk = parsed.find(l => l.code === code);
+                if (localLnk) {
+                    destinationUrl = localLnk.dest;
+                }
+            }
+            window.location.replace(destinationUrl);
+        }
+    }
+
     // QRCode Offline Fallback
     if (typeof window.QRCode === "undefined") {
         console.warn("ScanForge: QRCode library not loaded. Setting up offline fallback.");

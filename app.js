@@ -414,6 +414,7 @@ document.addEventListener("DOMContentLoaded", () => {
         qrDynamicLockOverlay: document.getElementById("qr-dynamic-lock-overlay"),
         qrDynamicFieldsAuth: document.getElementById("qr-dynamic-fields-auth"),
         analyticsLockOverlay: document.getElementById("analytics-lock-overlay"),
+        analyticsContentAuth: document.getElementById("analytics-content-auth"),
         dbStatusText: document.getElementById("db-status-text"),
         
         // Mobile Sidebar Drawer Elements
@@ -499,6 +500,15 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function setupEventListeners() {
+        // Auto-close mobile drawer utility
+        const closeMobileDrawer = () => {
+            if (window.innerWidth <= 768 && elements.sidebarPanel && elements.sidebarOverlay) {
+                elements.sidebarPanel.classList.remove("drawer-open");
+                elements.sidebarOverlay.classList.remove("active");
+                setTimeout(fitCanvasToScreen, 150);
+            }
+        };
+
         // Theme switcher
         elements.themeToggle.addEventListener("click", () => {
             const currentTheme = elements.html.getAttribute("data-theme");
@@ -899,6 +909,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const sidebarSeqBtn = document.getElementById("sidebar-btn-open-sequence");
         if (sidebarSeqBtn) {
             sidebarSeqBtn.addEventListener("click", () => {
+                closeMobileDrawer();
                 renderSequenceModalFields();
                 elements.sequenceModal.classList.add("active");
             });
@@ -907,6 +918,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const sidebarImportBtn = document.getElementById("sidebar-btn-csv-import");
         if (sidebarImportBtn) {
             sidebarImportBtn.addEventListener("click", () => {
+                closeMobileDrawer();
                 elements.csvFileInput.click();
             });
         }
@@ -1115,23 +1127,7 @@ document.addEventListener("DOMContentLoaded", () => {
             });
         }
 
-        // Auto-close mobile drawer when starting sequence generation or importing CSV
-        const closeMobileDrawer = () => {
-            if (window.innerWidth <= 768) {
-                elements.sidebarPanel.classList.remove("drawer-open");
-                elements.sidebarOverlay.classList.remove("active");
-                setTimeout(fitCanvasToScreen, 150);
-            }
-        };
 
-        const sidebarSeqBtn = document.getElementById("sidebar-btn-open-sequence");
-        if (sidebarSeqBtn) {
-            sidebarSeqBtn.addEventListener("click", closeMobileDrawer);
-        }
-        const sidebarImportBtn = document.getElementById("sidebar-btn-csv-import");
-        if (sidebarImportBtn) {
-            sidebarImportBtn.addEventListener("click", closeMobileDrawer);
-        }
 
         // Window Resize listener for canvas auto-scaling and responsive safety cleanup
         window.addEventListener("resize", () => {

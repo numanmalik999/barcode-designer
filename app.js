@@ -3138,6 +3138,38 @@ document.addEventListener("DOMContentLoaded", () => {
     // Opens the simulated Google Account selector dialog popup
     function triggerGoogleLogin() {
         console.log("ScanForge: triggerGoogleLogin() clicked! Modal element =", elements.googleAuthModal);
+        
+        // Attempt a REAL Google Login via Firebase popup if active and configured
+        if (state.firebaseConfigured && typeof firebase !== "undefined" && firebase.auth) {
+            try {
+                console.log("ScanForge: Attempting real Google sign-in popup...");
+                const provider = new firebase.auth.GoogleAuthProvider();
+                firebase.auth().signInWithPopup(provider)
+                    .then((result) => {
+                        console.log("ScanForge: Real Google Auth successful!", result.user);
+                        const user = result.user;
+                        const name = user.displayName || "Google User";
+                        const email = user.email || "";
+                        const initials = name.split(" ").map(n => n[0]).join("").substring(0, 2).toUpperCase() || "US";
+                        
+                        authenticateGoogleAccount(name, email, initials);
+                    })
+                    .catch((error) => {
+                        console.warn("ScanForge: Real Google Sign-In popup failed or was closed. Falling back to simulated login modal.", error);
+                        triggerGoogleLoginSimulated();
+                    });
+                return;
+            } catch (err) {
+                console.warn("ScanForge: Real Google sign-in failed during initiation. Falling back to simulated login modal.", err);
+            }
+        }
+        
+        // Default simulated fallback
+        triggerGoogleLoginSimulated();
+    }
+
+    // Opens the mock account selector popup modal
+    function triggerGoogleLoginSimulated() {
         if (elements.googleAuthModal) {
             elements.googleAuthModal.classList.add("active");
             elements.googleAuthModal.style.display = "flex";
@@ -3225,6 +3257,17 @@ document.addEventListener("DOMContentLoaded", () => {
             state.userProfile = null;
             
             localStorage.removeItem("scanforge_user_session");
+            
+            // Sign out of live Firebase Auth session if configured
+            if (state.firebaseConfigured && typeof firebase !== "undefined" && firebase.auth) {
+                try {
+                    firebase.auth().signOut().then(() => {
+                        console.log("ScanForge: Signed out of live Firebase Auth session.");
+                    });
+                } catch (e) {
+                    console.log("Firebase Auth signOut failed", e);
+                }
+            }
             
             // Re-render interfaces to apply lockouts immediately
             syncAuthUI();

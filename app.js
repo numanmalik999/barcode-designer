@@ -12,12 +12,13 @@ document.addEventListener("DOMContentLoaded", () => {
        3. Register a Web App, and copy-paste your Config credentials below!
        ========================================================================== */
     const firebaseConfig = {
-        apiKey: "",           // <-- Copy/Paste your Firebase Web API Key here
-        authDomain: "",       // <-- e.g., "scanforge-designer.firebaseapp.com"
-        projectId: "",        // <-- e.g., "scanforge-designer"
-        storageBucket: "",
-        messagingSenderId: "",
-        appId: ""
+        apiKey: "AIzaSyA1zRNOhhrhUlEJuvRgFWqitHVBVF4pMWA",
+        authDomain: "scanforge-designe.firebaseapp.com",
+        projectId: "scanforge-designe",
+        storageBucket: "scanforge-designe.firebasestorage.app",
+        messagingSenderId: "142304179221",
+        appId: "1:142304179221:web:1086dbadc10ca7be244a1c",
+        measurementId: "G-MV696BY2KW"
     };
     
     // QRCode Offline Fallback

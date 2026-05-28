@@ -225,26 +225,7 @@ document.addEventListener("DOMContentLoaded", () => {
         ],
 
         // Dynamic Links Registry & Analytics dataset
-        dynamicLinks: [
-            {
-                code: "SF-1001",
-                dest: "https://mybusiness.com/promo",
-                scans: 124,
-                history: [12, 18, 8, 34, 15, 22, 15] // Mon - Sun/Today scans
-            },
-            {
-                code: "SF-1002",
-                dest: "https://mybusiness.com/menu",
-                scans: 89,
-                history: [5, 12, 15, 20, 10, 17, 10]
-            },
-            {
-                code: "SF-1003",
-                dest: "https://mybusiness.com/feedback",
-                scans: 35,
-                history: [2, 5, 4, 12, 3, 5, 4]
-            }
-        ],
+        dynamicLinks: [],
 
         // User authentication state
         isAuthenticated: false,
@@ -433,8 +414,12 @@ document.addEventListener("DOMContentLoaded", () => {
         qrDynamicLockOverlay: document.getElementById("qr-dynamic-lock-overlay"),
         qrDynamicFieldsAuth: document.getElementById("qr-dynamic-fields-auth"),
         analyticsLockOverlay: document.getElementById("analytics-lock-overlay"),
-        analyticsContentAuth: document.getElementById("analytics-content-auth"),
-        dbStatusText: document.getElementById("db-status-text")
+        dbStatusText: document.getElementById("db-status-text"),
+        
+        // Mobile Sidebar Drawer Elements
+        mobileSidebarToggle: document.getElementById("mobile-sidebar-toggle"),
+        sidebarOverlay: document.getElementById("sidebar-overlay-el"),
+        sidebarPanel: document.querySelector(".sidebar-panel")
     };
 
     // ==========================================================================
@@ -445,7 +430,10 @@ document.addEventListener("DOMContentLoaded", () => {
         // Load dynamic links from localStorage or set defaults
         const savedLinks = localStorage.getItem("scanforge_dynamic_links");
         if (savedLinks) {
-            state.dynamicLinks = JSON.parse(savedLinks);
+            const parsed = JSON.parse(savedLinks);
+            // Filter out default mock starter links to keep it completely real-time as requested!
+            state.dynamicLinks = parsed.filter(lnk => lnk.code !== "SF-1001" && lnk.code !== "SF-1002" && lnk.code !== "SF-1003");
+            localStorage.setItem("scanforge_dynamic_links", JSON.stringify(state.dynamicLinks));
         } else {
             localStorage.setItem("scanforge_dynamic_links", JSON.stringify(state.dynamicLinks));
         }
@@ -1105,6 +1093,56 @@ document.addEventListener("DOMContentLoaded", () => {
                 authenticateGoogleAccount(name, email, initials);
             });
         }
+
+        // Mobile Sidebar Drawer toggles
+        if (elements.mobileSidebarToggle) {
+            elements.mobileSidebarToggle.addEventListener("click", () => {
+                const isOpen = elements.sidebarPanel.classList.toggle("drawer-open");
+                elements.sidebarOverlay.classList.toggle("active", isOpen);
+                
+                // Re-run auto-fit to resize the preview card perfectly if toggled
+                setTimeout(fitCanvasToScreen, 150);
+            });
+        }
+
+        if (elements.sidebarOverlay) {
+            elements.sidebarOverlay.addEventListener("click", () => {
+                elements.sidebarPanel.classList.remove("drawer-open");
+                elements.sidebarOverlay.classList.remove("active");
+                
+                // Re-run auto-fit to scale up the canvas perfectly
+                setTimeout(fitCanvasToScreen, 150);
+            });
+        }
+
+        // Auto-close mobile drawer when starting sequence generation or importing CSV
+        const closeMobileDrawer = () => {
+            if (window.innerWidth <= 768) {
+                elements.sidebarPanel.classList.remove("drawer-open");
+                elements.sidebarOverlay.classList.remove("active");
+                setTimeout(fitCanvasToScreen, 150);
+            }
+        };
+
+        const sidebarSeqBtn = document.getElementById("sidebar-btn-open-sequence");
+        if (sidebarSeqBtn) {
+            sidebarSeqBtn.addEventListener("click", closeMobileDrawer);
+        }
+        const sidebarImportBtn = document.getElementById("sidebar-btn-csv-import");
+        if (sidebarImportBtn) {
+            sidebarImportBtn.addEventListener("click", closeMobileDrawer);
+        }
+
+        // Window Resize listener for canvas auto-scaling and responsive safety cleanup
+        window.addEventListener("resize", () => {
+            fitCanvasToScreen();
+            
+            // Clean up mobile drawer classes if window is resized to desktop width (> 768px)
+            if (window.innerWidth > 768) {
+                if (elements.sidebarPanel) elements.sidebarPanel.classList.remove("drawer-open");
+                if (elements.sidebarOverlay) elements.sidebarOverlay.classList.remove("active");
+            }
+        });
     }
 
     // ==========================================================================
@@ -2924,6 +2962,26 @@ document.addEventListener("DOMContentLoaded", () => {
         
         // Render Registry List in Sidebar
         elements.dynamicLinksList.innerHTML = "";
+        
+        if (state.dynamicLinks.length === 0) {
+            const emptyCard = document.createElement("div");
+            emptyCard.style.textAlign = "center";
+            emptyCard.style.padding = "24px 14px";
+            emptyCard.style.color = "var(--text-secondary)";
+            emptyCard.style.fontSize = "0.75rem";
+            emptyCard.style.border = "1px dashed var(--border-color)";
+            emptyCard.style.borderRadius = "8px";
+            emptyCard.style.marginTop = "8px";
+            emptyCard.style.boxSizing = "border-box";
+            emptyCard.innerHTML = `
+                <div style="font-size: 1.8rem; margin-bottom: 8px;">📂</div>
+                <strong style="color: var(--text-primary); display: block; margin-bottom: 4px;">No Dynamic Links Tracked</strong>
+                <p style="margin: 0; line-height: 1.4;">Switch your <strong>Code Category</strong> to <strong>2D QR Code</strong>, select the <strong>Dynamic Redirect</strong> format, and type a target destination to create your first trackable QR code!</p>
+            `;
+            elements.dynamicLinksList.appendChild(emptyCard);
+            return;
+        }
+        
         state.dynamicLinks.forEach(lnk => {
             const card = document.createElement("div");
             card.className = "registry-link-card";

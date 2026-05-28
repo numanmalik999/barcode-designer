@@ -1847,3 +1847,160 @@ html[data-theme="light"] .lock-overlay-panel {
 .pulse-dot {
     animation: pulse-green 1.8s infinite;
 }
+
+/* ==========================================================================
+   MOBILE & TABLET RESPONSIVE WORKSPACE MEDIA OVERRIDES
+   ========================================================================== */
+
+/* Utility to hide/show responsive components */
+.mobile-only {
+    display: none !important;
+}
+
+@media (max-width: 768px) {
+    .mobile-only {
+        display: inline-flex !important;
+    }
+    
+    .desktop-only {
+        display: none !important;
+    }
+
+    /* Premium Header Spacing & Layout Adaptations */
+    .app-header {
+        padding: 0 12px;
+        gap: 8px;
+    }
+
+    .header-logo h1 {
+        font-size: 1.05rem;
+        font-weight: 700;
+    }
+
+    .header-logo h1 .badge {
+        display: none; /* Hide badge to gain space */
+    }
+
+    .logo-icon {
+        width: 30px;
+        height: 30px;
+    }
+
+    .logo-icon svg {
+        width: 18px;
+        height: 18px;
+    }
+
+    /* Workspace Selector: hide text, show icons to prevent overlaps */
+    .workspace-modes {
+        padding: 2px;
+        border-radius: 8px;
+    }
+
+    .mode-tab.btn {
+        padding: 6px 10px;
+        font-size: 0px !important; /* Elegantly hides the text */
+        gap: 0;
+    }
+
+    .mode-tab.btn svg {
+        margin: 0 !important;
+        width: 16px;
+        height: 16px;
+    }
+
+    /* Compact Auth and Actions */
+    .user-name-display {
+        display: none !important; /* Hide user text */
+    }
+    
+    .header-actions {
+        gap: 6px;
+    }
+    
+    .btn {
+        padding: 6px 10px;
+        font-size: 0.85rem;
+    }
+
+    /* Convert Sidebar Panel into an elegant Slide-out Drawer Overlay */
+    .sidebar-panel {
+        position: fixed;
+        top: var(--header-height);
+        left: -320px; /* Hide to the left */
+        width: 320px;
+        max-width: 85vw;
+        height: calc(100vh - var(--header-height));
+        z-index: 100;
+        transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        box-shadow: 10px 0 30px rgba(0, 0, 0, 0.35);
+        background-color: var(--bg-secondary);
+        border-right: 1px solid var(--border-color);
+    }
+
+    .sidebar-panel.drawer-open {
+        left: 0;
+    }
+
+    /* Glassmorphic blurred dark backdrop overlay */
+    .sidebar-overlay {
+        position: fixed;
+        top: var(--header-height);
+        left: 0;
+        width: 100vw;
+        height: calc(100vh - var(--header-height));
+        background-color: rgba(4, 6, 12, 0.55);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+        z-index: 99;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .sidebar-overlay.active {
+        opacity: 1;
+        pointer-events: auto;
+    }
+
+    /* Make designer screen occupy 100% workspace space */
+    .app-workspace {
+        height: calc(100vh - var(--header-height) - var(--bottom-panel-height));
+        width: 100vw;
+    }
+
+    .single-mode-active .app-workspace {
+        height: calc(100vh - var(--header-height));
+    }
+
+    .canvas-panel {
+        width: 100% !important;
+        flex: 1;
+    }
+    
+    .canvas-toolbar {
+        padding: 0 8px;
+    }
+
+    /* Bottom Spreadsheet Panel for Batch Mode */
+    .app-bottom-panel {
+        --bottom-panel-height: 220px;
+    }
+    
+    .panel-split-layout {
+        flex-direction: column;
+        overflow-y: auto;
+    }
+
+    .table-container {
+        border-right: none;
+        border-bottom: 1px solid var(--border-color);
+        max-height: 110px;
+    }
+
+    .manual-entry-sidebar {
+        width: 100%;
+        background-color: rgba(0, 0, 0, 0.08);
+    }
+}
+

@@ -225,7 +225,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Core Application State
     const state = {
-        theme: "dark",
+        theme: "light",
         workspaceMode: "single", // single, batch
         zoom: 100, // percentage
         selectedItemId: 1, // active item in designer
@@ -557,9 +557,8 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         }
 
-        // Detect user system theme preference
-        const systemPrefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-        const initialTheme = systemPrefersDark ? "dark" : "light";
+        // Light theme by default
+        const initialTheme = "light";
         elements.html.setAttribute("data-theme", initialTheme);
         state.theme = initialTheme;
 
@@ -575,6 +574,16 @@ document.addEventListener("DOMContentLoaded", () => {
         // Select first item
         if (state.batchItems.length > 0) {
             selectBatchItem(state.batchItems[0].id);
+        }
+
+        // Initialize printer list detection if running under Electron
+        initPrinterDetection();
+
+        // Bind desktop login listener if running under Electron
+        if (window.electronAPI) {
+            window.electronAPI.onDesktopLoginSuccess((userProfile) => {
+                authenticateGoogleAccount(userProfile.name, userProfile.email, userProfile.initials);
+            });
         }
 
         setTimeout(fitCanvasToScreen, 150);
@@ -2466,6 +2475,58 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // ==========================================================================
+    // ELECTRON PRINTER SETUP & SILENT PRINTING INTEGRATION
+    // ==========================================================================
+
+    function initPrinterDetection() {
+        if (window.electronAPI) {
+            window.electronAPI.getPrinters().then(printers => {
+                const select = document.getElementById('system-printers');
+                if (select) {
+                    select.innerHTML = '<option value="">Default System Printer</option>';
+                    printers.forEach(p => {
+                        const opt = document.createElement('option');
+                        opt.value = p.name;
+                        opt.textContent = p.name + (p.isDefault ? ' (Default)' : '');
+                        
+                        // Auto-select if printer name has barcode/label/zebra/dymo keywords
+                        const nameLower = p.name.toLowerCase();
+                        if (nameLower.includes('barcode') || nameLower.includes('label') || nameLower.includes('zebra') || nameLower.includes('dymo') || nameLower.includes('tsc') || nameLower.includes('bpt')) {
+                            opt.selected = true;
+                        }
+                        select.appendChild(opt);
+                    });
+                }
+            }).catch(err => {
+                console.error('Failed to retrieve system printers:', err);
+            });
+        }
+    }
+
+    function executePrint() {
+        const select = document.getElementById('system-printers');
+        const selectedPrinter = select ? select.value : '';
+        
+        if (window.electronAPI && selectedPrinter) {
+            // Convert dimensions to microns for Electron page size matching
+            let scaleToMicrons = 1000; // default for mm
+            if (state.unit === "in") scaleToMicrons = 25400;
+            if (state.unit === "px") scaleToMicrons = 264.58; // 1px = 264.58 microns
+
+            const widthMicrons = Math.round(state.width * scaleToMicrons);
+            const heightMicrons = Math.round(state.height * scaleToMicrons);
+
+            window.electronAPI.printSilent({
+                printerName: selectedPrinter,
+                widthMicrons: widthMicrons,
+                heightMicrons: heightMicrons
+            });
+        } else {
+            window.print();
+        }
+    }
+
+    // ==========================================================================
     // DIRECT PRINT SINGLE BARCODE
     // ==========================================================================
 
@@ -2535,12 +2596,12 @@ document.addEventListener("DOMContentLoaded", () => {
                     const printImg = document.getElementById("print-barcode-9999");
                     if (printImg) printImg.src = url;
                     setTimeout(() => {
-                        window.print();
+                        executePrint();
                     }, 50);
                 })
                 .catch(e => {
                     console.error("Single QR print generation failure", e);
-                    window.print();
+                    executePrint();
                 });
             } else {
                 try {
@@ -2558,7 +2619,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 } catch (e) {
                     console.error("Single barcode print generation failure", e);
                 }
-                window.print();
+                executePrint();
             }
         }, 150);
     }
@@ -2713,7 +2774,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 
                 Promise.all(qrPromises).then(() => {
                     setTimeout(() => {
-                        window.print();
+                        executePrint();
                     }, 50);
                 });
             } else {
@@ -2735,7 +2796,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         console.error("Barcode print batch generation failure", e);
                     }
                 });
-                window.print();
+                executePrint();
             }
         }, 150);
     }
@@ -3358,6 +3419,13 @@ document.addEventListener("DOMContentLoaded", () => {
     function triggerGoogleLogin() {
         console.log("ScanForge: triggerGoogleLogin() clicked! Modal element =", elements.googleAuthModal);
         
+        // If running inside Electron desktop, trigger loopback web redirect server
+        if (window.electronAPI) {
+            console.log("ScanForge: Initiating Electron local redirect server sign-in...");
+            window.electronAPI.startDesktopAuth();
+            return;
+        }
+
         // Attempt a REAL Google Login via Firebase popup if active and configured
         if (state.firebaseConfigured && typeof firebase !== "undefined" && firebase.auth) {
             try {

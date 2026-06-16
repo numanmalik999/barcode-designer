@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 
 <head>
     <meta charset="UTF-8">
@@ -14,19 +14,18 @@
         rel="stylesheet">
 
     <!-- Custom Style -->
-    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="styles.css">
 
-    <!-- JsBarcode Library via CDN -->
-    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
-    <!-- QRCode Generator Library via CDN -->
-    <script src="/qrcode.min.js"></script>
-    <!-- Google Identity Services (Sign-In SDK) -->
+    <!-- JsBarcode Library (Local Offline) -->
+    <script src="jsbarcode.all.min.js"></script>
+    <!-- QRCode Generator Library (Local Offline) -->
+    <script src="qrcode.min.js"></script>
+    <!-- Google Identity Services & Firebase (Offline Fallback - Commented out for local sandbox)
     <script src="https://accounts.google.com/gsi/client" async defer></script>
-
-    <!-- Firebase App & Firestore Compat SDKs (v8 compat mode for easy integration) -->
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+    -->
 </head>
 
 <body>
@@ -82,31 +81,53 @@
                 <!-- Google Auth Button / User Profile -->
                 <div class="user-auth-widget" style="position: relative;">
                     <!-- Login Button -->
-                    <button id="btn-header-login" class="btn btn-secondary" style="font-size: 0.85rem; padding: 6px 12px; height: 36px; gap: 6px;">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="vertical-align: middle;">
-                            <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
-                            <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
-                            <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" fill="#FBBC05"/>
-                            <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+                    <button id="btn-header-login" class="btn btn-secondary"
+                        style="font-size: 0.85rem; padding: 6px 12px; height: 36px; gap: 6px;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"
+                            style="vertical-align: middle;">
+                            <path
+                                d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                                fill="#4285F4" />
+                            <path
+                                d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                                fill="#34A853" />
+                            <path
+                                d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+                                fill="#FBBC05" />
+                            <path
+                                d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+                                fill="#EA4335" />
                         </svg>
                         Sign In
                     </button>
-                    
+
                     <!-- Authenticated User Avatar -->
-                    <div id="header-user-profile" class="hidden" style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 4px; border-radius: 20px; transition: background 0.2s;">
-                        <div class="user-avatar" id="header-user-avatar" style="width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, var(--accent-color), #8b5cf6); color: white; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.85rem; border: 2px solid var(--border-color); box-shadow: 0 2px 8px rgba(0,0,0,0.15);">
+                    <div id="header-user-profile" class="hidden"
+                        style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 4px; border-radius: 20px; transition: background 0.2s;">
+                        <div class="user-avatar" id="header-user-avatar"
+                            style="width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, var(--accent-color), #8b5cf6); color: white; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.85rem; border: 2px solid var(--border-color); box-shadow: 0 2px 8px rgba(0,0,0,0.15);">
                             AR
                         </div>
-                        <span class="user-name-display" id="header-user-name" style="font-size: 0.85rem; font-weight: 500; color: var(--text-primary); max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: none;">Alex</span>
-                        
+                        <span class="user-name-display" id="header-user-name"
+                            style="font-size: 0.85rem; font-weight: 500; color: var(--text-primary); max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: none;">Alex</span>
+
                         <!-- Profile Dropdown -->
-                        <div id="header-profile-dropdown" class="hidden" style="position: absolute; top: 42px; right: 0; width: 220px; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 12px; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45); padding: 14px; display: flex; flex-direction: column; gap: 10px; z-index: 1000; backdrop-filter: blur(10px);">
+                        <div id="header-profile-dropdown" class="hidden"
+                            style="position: absolute; top: 42px; right: 0; width: 220px; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 12px; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45); padding: 14px; display: flex; flex-direction: column; gap: 10px; z-index: 1000; backdrop-filter: blur(10px);">
                             <div style="border-bottom: 1px solid var(--border-color); padding-bottom: 8px;">
-                                <div class="dropdown-user-name" id="dropdown-user-name" style="font-weight: 600; color: var(--text-primary); font-size: 0.9rem;">Alex Rivers</div>
-                                <div class="dropdown-user-email" id="dropdown-user-email" style="color: var(--text-secondary); font-size: 0.75rem; word-break: break-all; margin-top: 2px;">alex.rivers@gmail.com</div>
+                                <div class="dropdown-user-name" id="dropdown-user-name"
+                                    style="font-weight: 600; color: var(--text-primary); font-size: 0.9rem;">Alex Rivers
+                                </div>
+                                <div class="dropdown-user-email" id="dropdown-user-email"
+                                    style="color: var(--text-secondary); font-size: 0.75rem; word-break: break-all; margin-top: 2px;">
+                                    alex.rivers@gmail.com</div>
                             </div>
-                            <button id="btn-header-logout" class="btn btn-danger btn-full" style="padding: 6px 12px; font-size: 0.8rem; height: 32px; font-weight: 600;">
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="margin-right: 4px; vertical-align: middle;"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+                            <button id="btn-header-logout" class="btn btn-danger btn-full"
+                                style="padding: 6px 12px; font-size: 0.8rem; height: 32px; font-weight: 600;">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2.5" style="margin-right: 4px; vertical-align: middle;">
+                                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
+                                </svg>
                                 Sign Out
                             </button>
                         </div>
@@ -176,7 +197,7 @@
                             <line x1="12" y1="20" x2="12" y2="4" />
                             <line x1="6" y1="20" x2="6" y2="14" />
                         </svg>
-                        Analytics Hub
+                        My QrCodes
                     </button>
                 </div>
 
@@ -238,7 +259,8 @@
                                 <label for="qrcode-symbology">Symbology (Format)</label>
                                 <select id="qrcode-symbology">
                                     <option value="QR_TEXT" selected>QR Code - Simple (Text/URL)</option>
-                                    <option value="QR_DYNAMIC">QR Code - Dynamic Redirect (Editable & Trackable)</option>
+                                    <option value="QR_DYNAMIC">QR Code - Dynamic Redirect (Editable & Trackable)
+                                    </option>
                                     <option value="QR_WIFI">QR Code - Wi-Fi Setup</option>
                                     <option value="QR_SMS">QR Code - SMS Shortcode</option>
                                     <option value="QR_EMAIL">QR Code - Email Draft</option>
@@ -251,25 +273,48 @@
                                 <!-- Dynamic Redirect Sub-form -->
                                 <div id="qr-subform-dynamic" class="hidden qr-subform" style="position: relative;">
                                     <!-- Logged Out Auth Gateway Card -->
-                                    <div id="qr-dynamic-lock-overlay" class="lock-overlay-panel" style="padding: 12px; border-radius: 6px; text-align: center; background: rgba(0,0,0,0.15); border: 1px dashed rgba(var(--accent-rgb), 0.5); display: flex; flex-direction: column; align-items: center; gap: 8px; justify-content: center; margin-bottom: 4px;">
+                                    <div id="qr-dynamic-lock-overlay" class="lock-overlay-panel"
+                                        style="padding: 12px; border-radius: 6px; text-align: center; background: rgba(0,0,0,0.15); border: 1px dashed rgba(var(--accent-rgb), 0.5); display: flex; flex-direction: column; align-items: center; gap: 8px; justify-content: center; margin-bottom: 4px;">
                                         <div style="font-size: 1.5rem; animation: pulse 2s infinite;">🔒</div>
-                                        <div style="font-size: 0.8rem; font-weight: 600; color: var(--text-primary);">Dynamic QR is Locked</div>
-                                        <p style="font-size: 0.7rem; color: var(--text-secondary); line-height: 1.3; margin: 0 8px;">Editable shortlinks require a ScanForge account.</p>
-                                        <button class="btn btn-primary btn-google-login-action" style="padding: 4px 10px; font-size: 0.75rem; height: 28px; font-weight: 600; margin-top: 4px; gap: 4px; width: 100%;">
-                                            <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" style="vertical-align: middle;"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#ffffff"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#ffffff"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" fill="#ffffff"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#ffffff"/></svg>
+                                        <div style="font-size: 0.8rem; font-weight: 600; color: var(--text-primary);">
+                                            Dynamic QR is Locked</div>
+                                        <p
+                                            style="font-size: 0.7rem; color: var(--text-secondary); line-height: 1.3; margin: 0 8px;">
+                                            Editable shortlinks require a ScanForge account.</p>
+                                        <button class="btn btn-primary btn-google-login-action"
+                                            style="padding: 4px 10px; font-size: 0.75rem; height: 28px; font-weight: 600; margin-top: 4px; gap: 4px; width: 100%;">
+                                            <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"
+                                                style="vertical-align: middle;">
+                                                <path
+                                                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                                                    fill="#ffffff" />
+                                                <path
+                                                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                                                    fill="#ffffff" />
+                                                <path
+                                                    d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+                                                    fill="#ffffff" />
+                                                <path
+                                                    d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+                                                    fill="#ffffff" />
+                                            </svg>
                                             Sign in with Google
                                         </button>
                                     </div>
-                                    
+
                                     <!-- Actual Target Fields (visible when authenticated) -->
                                     <div id="qr-dynamic-fields-auth" class="hidden">
                                         <div class="form-field" style="margin-bottom: 8px;">
                                             <label for="qr-dynamic-target">Destination Target URL</label>
-                                            <input type="text" id="qr-dynamic-target" value="https://mybusiness.com/promo"
+                                            <input type="text" id="qr-dynamic-target"
+                                                value="https://mybusiness.com/promo"
                                                 placeholder="e.g. https://mybusiness.com/menu">
-                                            <span class="settings-hint">Changes to this destination will update the printed QR redirect destination instantly.</span>
+                                            <span class="settings-hint">Changes to this destination will update the
+                                                printed QR redirect destination instantly.</span>
                                         </div>
-                                        <button type="button" class="btn btn-primary btn-full" id="btn-create-dynamic-qr" style="margin-top: 8px; height: 38px; font-weight: 600;">
+                                        <button type="button" class="btn btn-primary btn-full"
+                                            id="btn-create-dynamic-qr"
+                                            style="margin-top: 8px; height: 38px; font-weight: 600;">
                                             ➕ Create Dynamic QR
                                         </button>
                                     </div>
@@ -553,6 +598,18 @@
                         </div>
                     </div>
 
+                    <div class="control-group" id="detected-printers-group">
+                        <h3>Detected System Printers</h3>
+                        <div class="form-field">
+                            <label for="system-printers">Select Barcode Printer</label>
+                            <select id="system-printers">
+                                <option value="">Default System Printer</option>
+                            </select>
+                        </div>
+                        <p class="settings-hint">Select the label/barcode printer. If running in Electron, prints will
+                            be sent directly and silently to this device.</p>
+                    </div>
+
                     <div id="print-roll-settings" class="control-group">
                         <h3>Roll Printer Settings</h3>
                         <p class="settings-hint">Outputs exactly one label per page matching physical label size. Ensure
@@ -615,40 +672,69 @@
                 <!-- TAB: DYNAMIC QR & ANALYTICS HUB -->
                 <div class="tab-content hidden" id="tab-analytics" style="position: relative;">
                     <!-- Logged Out Auth Gateway Card -->
-                    <div id="analytics-lock-overlay" class="lock-overlay-panel" style="padding: 24px 14px; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: 300px; box-sizing: border-box; background: rgba(255, 255, 255, 0.01); border: 1px dashed var(--border-color); border-radius: 10px; margin: 0;">
+                    <div id="analytics-lock-overlay" class="lock-overlay-panel"
+                        style="padding: 24px 14px; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: 300px; box-sizing: border-box; background: rgba(255, 255, 255, 0.01); border: 1px dashed var(--border-color); border-radius: 10px; margin: 0;">
                         <div style="font-size: 3rem; animation: pulse 2s infinite; color: var(--accent-color);">🔒</div>
-                        <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary);">Secure Analytics Hub</h3>
-                        <p style="font-size: 0.8rem; color: var(--text-secondary); line-height: 1.4; margin: 0 10px;">Access live performance metrics, registry management, weekly scan traffic trends, and the mobile simulator by signing in.</p>
-                        <button class="btn btn-primary btn-google-login-action" style="padding: 8px 16px; font-size: 0.85rem; height: 38px; font-weight: 600; width: 100%; margin-top: 8px; justify-content: center; gap: 6px;">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="vertical-align: middle;">
-                                <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#ffffff"/>
-                                <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#ffffff"/>
-                                <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" fill="#ffffff"/>
-                                <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#ffffff"/>
+                        <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary);">Secure Analytics
+                            Hub</h3>
+                        <p style="font-size: 0.8rem; color: var(--text-secondary); line-height: 1.4; margin: 0 10px;">
+                            Access live performance metrics, registry management, weekly scan traffic trends, and the
+                            mobile simulator by signing in.</p>
+                        <button class="btn btn-primary btn-google-login-action"
+                            style="padding: 8px 16px; font-size: 0.85rem; height: 38px; font-weight: 600; width: 100%; margin-top: 8px; justify-content: center; gap: 6px;">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"
+                                style="vertical-align: middle;">
+                                <path
+                                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                                    fill="#ffffff" />
+                                <path
+                                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                                    fill="#ffffff" />
+                                <path
+                                    d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+                                    fill="#ffffff" />
+                                <path
+                                    d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+                                    fill="#ffffff" />
                             </svg>
                             Sign in with Google
                         </button>
                     </div>
 
                     <!-- Actual Dashboard Content (Visible when authenticated) -->
-                    <div id="analytics-content-auth" class="hidden" style="display: flex; flex-direction: column; gap: 16px; width: 100%;">
-                        <div class="control-group" id="db-status-container" style="border: 1px solid rgba(var(--accent-rgb), 0.2); background: rgba(var(--accent-rgb), 0.02); padding: 10px;">
-                            <div class="database-status-badge" style="display: flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--accent-success); font-weight: 500;">
-                                <span class="pulse-dot" style="width: 6px; height: 6px; border-radius: 50%; background-color: var(--accent-success); display: inline-block; animation: pulse-green 1.5s infinite;"></span>
+                    <div id="analytics-content-auth" class="hidden"
+                        style="display: flex; flex-direction: column; gap: 16px; width: 100%;">
+                        <div class="control-group" id="db-status-container"
+                            style="border: 1px solid rgba(var(--accent-rgb), 0.2); background: rgba(var(--accent-rgb), 0.02); padding: 10px;">
+                            <div class="database-status-badge"
+                                style="display: flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--accent-success); font-weight: 500;">
+                                <span class="pulse-dot"
+                                    style="width: 6px; height: 6px; border-radius: 50%; background-color: var(--accent-success); display: inline-block; animation: pulse-green 1.5s infinite;"></span>
                                 <span id="db-status-text">Connected to Live Google Cloud Firestore</span>
                             </div>
                         </div>
 
                         <div class="control-group">
                             <h3>Dynamic QR Performance</h3>
-                            <div class="analytics-metrics" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;">
-                                <div class="metric-box" style="background: rgba(var(--accent-rgb), 0.06); padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); text-align: center;">
-                                    <div class="metric-val" id="metric-total-scans" style="font-size: 1.5rem; font-weight: 700; color: var(--accent-color); font-family: var(--font-heading);">0</div>
-                                    <div class="metric-lbl" style="font-size: 0.7rem; color: var(--text-secondary); text-transform: uppercase;">Total Scans</div>
+                            <div class="analytics-metrics"
+                                style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;">
+                                <div class="metric-box"
+                                    style="background: rgba(var(--accent-rgb), 0.06); padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); text-align: center;">
+                                    <div class="metric-val" id="metric-total-scans"
+                                        style="font-size: 1.5rem; font-weight: 700; color: var(--accent-color); font-family: var(--font-heading);">
+                                        0</div>
+                                    <div class="metric-lbl"
+                                        style="font-size: 0.7rem; color: var(--text-secondary); text-transform: uppercase;">
+                                        Total Scans</div>
                                 </div>
-                                <div class="metric-box" style="background: rgba(16, 185, 129, 0.06); padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); text-align: center;">
-                                    <div class="metric-val" id="metric-active-links" style="font-size: 1.5rem; font-weight: 700; color: var(--accent-success); font-family: var(--font-heading);">0</div>
-                                    <div class="metric-lbl" style="font-size: 0.7rem; color: var(--text-secondary); text-transform: uppercase;">Active Redirects</div>
+                                <div class="metric-box"
+                                    style="background: rgba(16, 185, 129, 0.06); padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); text-align: center;">
+                                    <div class="metric-val" id="metric-active-links"
+                                        style="font-size: 1.5rem; font-weight: 700; color: var(--accent-success); font-family: var(--font-heading);">
+                                        0</div>
+                                    <div class="metric-lbl"
+                                        style="font-size: 0.7rem; color: var(--text-secondary); text-transform: uppercase;">
+                                        Active Redirects</div>
                                 </div>
                             </div>
 
@@ -657,7 +743,8 @@
                         <!-- 7-Day Performance Chart -->
                         <div class="control-group">
                             <h3>Weekly Traffic Trend</h3>
-                            <div class="analytics-chart-container" style="height: 120px; display: flex; align-items: flex-end; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border-color); position: relative; margin-bottom: 8px;">
+                            <div class="analytics-chart-container"
+                                style="height: 120px; display: flex; align-items: flex-end; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border-color); position: relative; margin-bottom: 8px;">
                                 <div class="chart-bar-wrapper">
                                     <div class="chart-bar" style="height: 35%;"></div>
                                     <span class="chart-label">Mon</span>
@@ -687,7 +774,8 @@
                                     <span class="chart-label" style="font-weight: 600;">Today</span>
                                 </div>
                             </div>
-                            <p class="settings-hint" style="text-align: center;">Clicking "Simulate Scan" will add real-time traffic spikes here.</p>
+                            <p class="settings-hint" style="text-align: center;">Clicking "Simulate Scan" will add
+                                real-time traffic spikes here.</p>
                         </div>
 
                         <!-- Dynamic Link Registry Manager -->
@@ -695,7 +783,8 @@
                             <div class="group-header">
                                 <h3>Redirect Link Registry</h3>
                             </div>
-                            <p class="settings-hint" style="margin-bottom: 12px;">Manage target URLs for your printed labels instantly without changing the QR pattern.</p>
+                            <p class="settings-hint" style="margin-bottom: 12px;">Manage target URLs for your printed
+                                labels instantly without changing the QR pattern.</p>
                             <div id="dynamic-links-list" class="dynamic-fields-container">
                                 <!-- Populated programmatically by JS -->
                             </div>
@@ -941,33 +1030,53 @@
     </div>
 
     <!-- Dialog Modal: Replicating Google Account Selection Window -->
-    <div class="modal-overlay" id="google-auth-modal" style="display: none; align-items: center; justify-content: center; z-index: 1100; background: rgba(0,0,0,0.65); backdrop-filter: blur(4px);">
-        <div class="google-auth-card" style="width: 380px; background: #ffffff; border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,0.25); border: 1px solid rgba(0,0,0,0.08); overflow: hidden; padding: 24px; display: flex; flex-direction: column; font-family: 'Inter', sans-serif; color: #202124;">
+    <div class="modal-overlay" id="google-auth-modal"
+        style="display: none; align-items: center; justify-content: center; z-index: 1100; background: rgba(0,0,0,0.65); backdrop-filter: blur(4px);">
+        <div class="google-auth-card"
+            style="width: 380px; background: #ffffff; border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,0.25); border: 1px solid rgba(0,0,0,0.08); overflow: hidden; padding: 24px; display: flex; flex-direction: column; font-family: 'Inter', sans-serif; color: #202124;">
             <!-- Header Google Identity branding -->
             <div style="display: flex; flex-direction: column; align-items: center; margin-bottom: 20px;">
                 <svg width="40" height="40" viewBox="0 0 24 24" style="margin-bottom: 12px;">
-                    <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
-                    <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
-                    <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" fill="#FBBC05"/>
-                    <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+                    <path
+                        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                        fill="#4285F4" />
+                    <path
+                        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                        fill="#34A853" />
+                    <path
+                        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+                        fill="#FBBC05" />
+                    <path
+                        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+                        fill="#EA4335" />
                 </svg>
-                <h2 style="font-size: 1.3rem; font-weight: 600; font-family: 'Outfit', sans-serif; letter-spacing: -0.01em; margin-bottom: 4px; color: #202124;">Sign in with Google</h2>
+                <h2
+                    style="font-size: 1.3rem; font-weight: 600; font-family: 'Outfit', sans-serif; letter-spacing: -0.01em; margin-bottom: 4px; color: #202124;">
+                    Sign in with Google</h2>
                 <span style="font-size: 0.85rem; color: #5f6368;">to continue to ScanForge Labs</span>
             </div>
 
             <!-- Loader Screen (hidden by default) -->
-            <div id="google-auth-loader" class="hidden" style="display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 30px 0; text-align: center; width: 100%;">
+            <div id="google-auth-loader" class="hidden"
+                style="display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 30px 0; text-align: center; width: 100%;">
                 <div class="spinner" style="border-top-color: #4285F4; width: 36px; height: 36px;"></div>
-                <p style="margin-top: 16px; font-size: 0.85rem; font-weight: 500; color: #5f6368;">Authenticating session...</p>
+                <p style="margin-top: 16px; font-size: 0.85rem; font-weight: 500; color: #5f6368;">Authenticating
+                    session...</p>
             </div>
 
             <!-- Main Accounts List Container -->
             <div id="google-auth-accounts-view" style="display: flex; flex-direction: column; width: 100%;">
-                <p style="font-size: 0.8rem; font-weight: 600; color: #5f6368; border-bottom: 1px solid #dadce0; padding-bottom: 8px; margin-bottom: 8px; text-align: left;">Choose an account</p>
-                
+                <p
+                    style="font-size: 0.8rem; font-weight: 600; color: #5f6368; border-bottom: 1px solid #dadce0; padding-bottom: 8px; margin-bottom: 8px; text-align: left;">
+                    Choose an account</p>
+
                 <!-- Account Profile Option 1 -->
-                <div class="google-account-item" data-email="alex.rivers@gmail.com" data-name="Alex Rivers" data-initials="AR" style="display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 8px; cursor: pointer; transition: background 0.15s; border-bottom: 1px solid #f1f3f4; text-align: left;">
-                    <div style="width: 36px; height: 36px; border-radius: 50%; background: #3f51b5; color: white; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 0.9rem; flex-shrink: 0;">AR</div>
+                <div class="google-account-item" data-email="alex.rivers@gmail.com" data-name="Alex Rivers"
+                    data-initials="AR"
+                    style="display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 8px; cursor: pointer; transition: background 0.15s; border-bottom: 1px solid #f1f3f4; text-align: left;">
+                    <div
+                        style="width: 36px; height: 36px; border-radius: 50%; background: #3f51b5; color: white; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 0.9rem; flex-shrink: 0;">
+                        AR</div>
                     <div style="display: flex; flex-direction: column; flex: 1;">
                         <span style="font-size: 0.85rem; font-weight: 600; color: #3c4043;">Alex Rivers</span>
                         <span style="font-size: 0.75rem; color: #5f6368;">alex.rivers@gmail.com</span>
@@ -975,8 +1084,12 @@
                 </div>
 
                 <!-- Account Profile Option 2 -->
-                <div class="google-account-item" data-email="sarah.jones@business.com" data-name="Sarah Jones" data-initials="SJ" style="display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 8px; cursor: pointer; transition: background 0.15s; border-bottom: 1px solid #f1f3f4; text-align: left;">
-                    <div style="width: 36px; height: 36px; border-radius: 50%; background: #e91e63; color: white; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 0.9rem; flex-shrink: 0;">SJ</div>
+                <div class="google-account-item" data-email="sarah.jones@business.com" data-name="Sarah Jones"
+                    data-initials="SJ"
+                    style="display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 8px; cursor: pointer; transition: background 0.15s; border-bottom: 1px solid #f1f3f4; text-align: left;">
+                    <div
+                        style="width: 36px; height: 36px; border-radius: 50%; background: #e91e63; color: white; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 0.9rem; flex-shrink: 0;">
+                        SJ</div>
                     <div style="display: flex; flex-direction: column; flex: 1;">
                         <span style="font-size: 0.85rem; font-weight: 600; color: #3c4043;">Sarah Jones</span>
                         <span style="font-size: 0.75rem; color: #5f6368;">sarah.jones@business.com</span>
@@ -984,8 +1097,11 @@
                 </div>
 
                 <!-- Account Profile Option 3 (Custom/Manual Input) -->
-                <div class="google-account-item" id="btn-custom-google-account" style="display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 8px; cursor: pointer; transition: background 0.15s; text-align: left;">
-                    <div style="width: 36px; height: 36px; border-radius: 50%; background: #e8eaed; color: #5f6368; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; flex-shrink: 0;">👤</div>
+                <div class="google-account-item" id="btn-custom-google-account"
+                    style="display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 8px; cursor: pointer; transition: background 0.15s; text-align: left;">
+                    <div
+                        style="width: 36px; height: 36px; border-radius: 50%; background: #e8eaed; color: #5f6368; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; flex-shrink: 0;">
+                        👤</div>
                     <div style="display: flex; flex-direction: column; flex: 1;">
                         <span style="font-size: 0.85rem; font-weight: 600; color: #3c4043;">Use another account</span>
                         <span style="font-size: 0.75rem; color: #5f6368;">Sign in with your Google email</span>
@@ -993,44 +1109,62 @@
                 </div>
 
                 <!-- Hidden Custom Login Fields -->
-                <div id="google-auth-custom-fields" class="hidden" style="margin-top: 10px; display: flex; flex-direction: column; gap: 8px; border-top: 1px dashed #dadce0; padding-top: 10px; text-align: left;">
+                <div id="google-auth-custom-fields" class="hidden"
+                    style="margin-top: 10px; display: flex; flex-direction: column; gap: 8px; border-top: 1px dashed #dadce0; padding-top: 10px; text-align: left;">
                     <div style="display: flex; flex-direction: column; gap: 4px;">
-                        <label style="font-size: 0.75rem; font-weight: 600; color: #5f6368;">Google Email Address</label>
-                        <input type="text" id="input-custom-email" placeholder="e.g. dev@example.com" style="height: 32px; border: 1px solid #dadce0; border-radius: 4px; padding: 0 8px; font-size: 0.85rem; outline: none; background: white; color: #202124; width: 100%;">
+                        <label style="font-size: 0.75rem; font-weight: 600; color: #5f6368;">Google Email
+                            Address</label>
+                        <input type="text" id="input-custom-email" placeholder="e.g. dev@example.com"
+                            style="height: 32px; border: 1px solid #dadce0; border-radius: 4px; padding: 0 8px; font-size: 0.85rem; outline: none; background: white; color: #202124; width: 100%;">
                     </div>
                     <div style="display: flex; flex-direction: column; gap: 4px;">
                         <label style="font-size: 0.75rem; font-weight: 600; color: #5f6368;">Display Name</label>
-                        <input type="text" id="input-custom-name" placeholder="e.g. John Doe" style="height: 32px; border: 1px solid #dadce0; border-radius: 4px; padding: 0 8px; font-size: 0.85rem; outline: none; background: white; color: #202124; width: 100%;">
+                        <input type="text" id="input-custom-name" placeholder="e.g. John Doe"
+                            style="height: 32px; border: 1px solid #dadce0; border-radius: 4px; padding: 0 8px; font-size: 0.85rem; outline: none; background: white; color: #202124; width: 100%;">
                     </div>
                     <div style="display: flex; gap: 6px; margin-top: 6px;">
-                        <button class="btn" id="btn-back-accounts" style="height: 30px; font-size: 0.75rem; flex: 1; padding: 0; background: #f1f3f4; color: #3c4043; border: none; cursor: pointer; border-radius: 4px;">Back</button>
-                        <button class="btn" id="btn-custom-login-confirm" style="height: 30px; font-size: 0.75rem; flex: 1; padding: 0; background: #1a73e8; border: none; color: white; cursor: pointer; border-radius: 4px;">Sign In</button>
+                        <button class="btn" id="btn-back-accounts"
+                            style="height: 30px; font-size: 0.75rem; flex: 1; padding: 0; background: #f1f3f4; color: #3c4043; border: none; cursor: pointer; border-radius: 4px;">Back</button>
+                        <button class="btn" id="btn-custom-login-confirm"
+                            style="height: 30px; font-size: 0.75rem; flex: 1; padding: 0; background: #1a73e8; border: none; color: white; cursor: pointer; border-radius: 4px;">Sign
+                            In</button>
                     </div>
                 </div>
             </div>
 
             <!-- Footer terms -->
-            <div style="margin-top: 24px; border-top: 1px solid #dadce0; padding-top: 12px; text-align: center; font-size: 0.7rem; color: #70757a; line-height: 1.4;">
-                To continue, Google will share your name, email address, and profile picture with ScanForge. Refer to the Privacy Policy.
+            <div
+                style="margin-top: 24px; border-top: 1px solid #dadce0; padding-top: 12px; text-align: center; font-size: 0.7rem; color: #70757a; line-height: 1.4;">
+                To continue, Google will share your name, email address, and profile picture with ScanForge. Refer to
+                the Privacy Policy.
             </div>
-            <button id="btn-close-google-auth" style="margin-top: 12px; background: none; border: none; font-size: 0.8rem; font-weight: 600; color: #1a73e8; cursor: pointer; text-decoration: underline;">Cancel</button>
+            <button id="btn-close-google-auth"
+                style="margin-top: 12px; background: none; border: none; font-size: 0.8rem; font-weight: 600; color: #1a73e8; cursor: pointer; text-decoration: underline;">Cancel</button>
         </div>
     </div>
 
     <!-- Dialog Modal: Interactive Smartphone Scan Simulator -->
-    <div class="modal-overlay" id="simulator-modal" style="display: none; align-items: center; justify-content: center; z-index: 1000; background: rgba(0,0,0,0.85); backdrop-filter: blur(8px);">
+    <div class="modal-overlay" id="simulator-modal"
+        style="display: none; align-items: center; justify-content: center; z-index: 1000; background: rgba(0,0,0,0.85); backdrop-filter: blur(8px);">
         <div class="simulator-phone-frame">
             <!-- Notch / Ear speaker -->
             <div class="phone-speaker-notch"></div>
-            
+
             <!-- Phone Screen Viewport -->
             <div class="phone-screen">
                 <!-- Status bar -->
                 <div class="phone-status-bar">
                     <span class="phone-time" id="simulator-phone-time">12:00</span>
                     <div class="status-icons">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" style="display: inline-block; vertical-align: middle;"><path d="M12 3c-4.97 0-9 4.03-9 9 0 2.12.74 4.07 1.97 5.61L4.35 19.4c3.9 3.89 10.22 3.89 14.12 0l1.72-1.72C21.26 16.07 22 14.12 22 12c0-4.97-4.03-9-9-9z"/></svg>
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" style="display: inline-block; vertical-align: middle; margin-left: 4px;"><path d="M17 5H3a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z"/></svg>
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"
+                            style="display: inline-block; vertical-align: middle;">
+                            <path
+                                d="M12 3c-4.97 0-9 4.03-9 9 0 2.12.74 4.07 1.97 5.61L4.35 19.4c3.9 3.89 10.22 3.89 14.12 0l1.72-1.72C21.26 16.07 22 14.12 22 12c0-4.97-4.03-9-9-9z" />
+                        </svg>
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"
+                            style="display: inline-block; vertical-align: middle; margin-left: 4px;">
+                            <path d="M17 5H3a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z" />
+                        </svg>
                     </div>
                 </div>
 
@@ -1040,7 +1174,7 @@
                         <button class="phone-close-btn" id="btn-close-simulator">&times;</button>
                         <span>ScanForge Scanner</span>
                     </div>
-                    
+
                     <div class="camera-viewfinder">
                         <!-- Viewfinder laser line animation -->
                         <div class="scanner-laser-line"></div>
@@ -1049,13 +1183,17 @@
                         <div class="scanner-bracket br-tr"></div>
                         <div class="scanner-bracket br-bl"></div>
                         <div class="scanner-bracket br-br"></div>
-                        
+
                         <!-- Simulated QR reflection overlay -->
                         <div class="viewfinder-qr-ghost">
-                            <svg width="80" height="80" viewBox="0 0 24 24" fill="currentColor" style="opacity: 0.15; color: white; animation: pulse 2s infinite;"><path d="M3 3h6v6H3zm6 0V1h14v14h-2v6h-6v2H1v-8h2v-6h6zm10 2h-2v2h2zm-2 4h2v2h-2zm-6-4H9v2h2zm-2 4h2v2H9zm8 6h-2v2h2zm-2 4h2v2h-2zm-6-4H9v2h2zm-2 4h2v2H9zm8 2v-2h-2v2zm-2 0H9v-2h4z"/></svg>
+                            <svg width="80" height="80" viewBox="0 0 24 24" fill="currentColor"
+                                style="opacity: 0.15; color: white; animation: pulse 2s infinite;">
+                                <path
+                                    d="M3 3h6v6H3zm6 0V1h14v14h-2v6h-6v2H1v-8h2v-6h6zm10 2h-2v2h2zm-2 4h2v2h-2zm-6-4H9v2h2zm-2 4h2v2H9zm8 6h-2v2h2zm-2 4h2v2h-2zm-6-4H9v2h2zm-2 4h2v2H9zm8 2v-2h-2v2zm-2 0H9v-2h4z" />
+                            </svg>
                         </div>
                     </div>
-                    
+
                     <div class="camera-footer-controls">
                         <p class="camera-instruction">Position ScanForge QR code inside target box</p>
                         <div class="mock-capture-button" id="mock-scan-trigger" title="Force trigger laser read"></div>
@@ -1066,28 +1204,37 @@
                 <div class="phone-app-container" id="phone-app-browser">
                     <div class="browser-address-bar">
                         <div class="browser-lock-icon">
-                            <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
+                            <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
+                                <path
+                                    d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z" />
+                            </svg>
                         </div>
-                        <span class="browser-url-text" id="phone-browser-url">barcode-designer-ecru.vercel.app/r/sf_1001</span>
+                        <span class="browser-url-text"
+                            id="phone-browser-url">barcode-designer-ecru.vercel.app/r/sf_1001</span>
                     </div>
 
                     <!-- Browser Page content area -->
                     <div class="browser-content-viewport">
                         <div class="browser-loading-spinner" id="browser-loader">
                             <div class="spinner"></div>
-                            <p style="margin-top: 12px; font-weight: 500; font-size: 0.85rem; color: var(--text-secondary);">Connecting to Secure Link...</p>
+                            <p
+                                style="margin-top: 12px; font-weight: 500; font-size: 0.85rem; color: var(--text-secondary);">
+                                Connecting to Secure Link...</p>
                         </div>
-                        
+
                         <div class="browser-loaded-page hidden" id="browser-page-body">
                             <!-- Gorgeous card showing dynamic redirection details -->
                             <div class="destination-hero">
                                 <div class="destination-icon-success">
-                                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="color: white; vertical-align: middle;"><polyline points="20 6 9 17 4 12"/></svg>
+                                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2.5" style="color: white; vertical-align: middle;">
+                                        <polyline points="20 6 9 17 4 12" />
+                                    </svg>
                                 </div>
                                 <h3 id="browser-dest-title">Redirect Successful</h3>
                                 <p id="browser-dest-domain">mybusiness.com</p>
                             </div>
-                            
+
                             <div class="redirect-details-card">
                                 <div class="detail-row">
                                     <span class="detail-label">Origin Link</span>
@@ -1095,23 +1242,27 @@
                                 </div>
                                 <div class="detail-row">
                                     <span class="detail-label">Destination URL</span>
-                                    <span class="detail-val font-mono" id="phone-detail-dest" style="word-break: break-all;">https://mybusiness.com/promo</span>
+                                    <span class="detail-val font-mono" id="phone-detail-dest"
+                                        style="word-break: break-all;">https://mybusiness.com/promo</span>
                                 </div>
                                 <div class="detail-row">
                                     <span class="detail-label">Redirect Speed</span>
                                     <span class="detail-val" id="phone-detail-time">0.4 seconds</span>
                                 </div>
                             </div>
-                            
+
                             <div style="padding: 0 16px; margin-top: 16px;">
-                                <a href="#" id="browser-visit-btn" target="_blank" class="btn btn-primary btn-full" style="height: 36px; text-decoration: none; font-size: 0.85rem; display: flex;">Visit Direct Link</a>
-                                <button class="btn btn-secondary btn-full" id="phone-reset-btn" style="height: 36px; margin-top: 8px; font-size: 0.85rem;">Scan Another QR</button>
+                                <a href="#" id="browser-visit-btn" target="_blank" class="btn btn-primary btn-full"
+                                    style="height: 36px; text-decoration: none; font-size: 0.85rem; display: flex;">Visit
+                                    Direct Link</a>
+                                <button class="btn btn-secondary btn-full" id="phone-reset-btn"
+                                    style="height: 36px; margin-top: 8px; font-size: 0.85rem;">Scan Another QR</button>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
-            
+
             <!-- Home Indicator Bar -->
             <div class="phone-home-indicator"></div>
         </div>
@@ -1123,7 +1274,7 @@
     </div>
 
     <!-- Application Script -->
-    <script src="/app.js"></script>
+    <script src="app.js"></script>
 </body>
 
 </html>

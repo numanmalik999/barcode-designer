@@ -1,0 +1,14 @@
+{
+  "name": "barcode-designer",
+  "version": "1.2.0",
+  "description": "ScanForge - Premium Custom Barcode & QR Designer",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "ship": "node package-app.js"
+  },
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-packager": "^17.1.2"
+  }
+}

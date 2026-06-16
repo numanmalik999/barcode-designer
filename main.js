@@ -1,0 +1,155 @@
+const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const path = require('path');
+const http = require('http');
+const url = require('url');
+const fs = require('fs');
+
+let authServer = null;
+
+function createWindow() {
+    const win = new BrowserWindow({
+        width: 1280,
+        height: 820,
+        minWidth: 900,
+        minHeight: 650,
+        webPreferences: {
+            nodeIntegration: false,
+            contextIsolation: true,
+            preload: path.join(__dirname, 'preload.js')
+        },
+        icon: path.join(__dirname, 'favicon.ico') // Fallback if icon exists
+    });
+
+    // Load the local HTML file
+    win.loadFile(path.join(__dirname, 'index.html'));
+
+    // Set page title
+    win.setTitle("ScanForge - Premium Custom Barcode & QR Designer");
+
+    // Hide menu bar to make the application look like a premium native product
+    win.setMenuBarVisibility(false);
+}
+
+// Global IPC event listeners
+ipcMain.handle('get-printers', async (event) => {
+    return await event.sender.getPrintersAsync();
+});
+
+ipcMain.on('print-silent', (event, options) => {
+    event.sender.print({
+        silent: true,
+        deviceName: options.printerName,
+        margins: { marginType: 'none' },
+        pageSize: {
+            width: options.widthMicrons,
+            height: options.heightMicrons
+        }
+    }, (success, errorType) => {
+        if (!success) {
+            console.error('Electron Silent Print Failed:', errorType);
+        } else {
+            console.log('Electron Silent Print Succeeded!');
+        }
+    });
+});
+
+// Start local server to capture redirect callback
+ipcMain.on('start-desktop-auth', (event) => {
+    const webContents = event.sender;
+    
+    if (authServer) {
+        authServer.close();
+        authServer = null;
+    }
+
+    authServer = http.createServer((req, res) => {
+        const reqUrl = url.parse(req.url, true);
+        
+        if (reqUrl.pathname === '/auth') {
+            fs.readFile(path.join(__dirname, 'auth.html'), 'utf8', (err, data) => {
+                if (err) {
+                    res.writeHead(500, { 'Content-Type': 'text/plain' });
+                    res.end('Internal Server Error: Could not read auth.html');
+                    return;
+                }
+                res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+                res.end(data);
+            });
+        } else if (reqUrl.pathname === '/callback') {
+            const authDataStr = reqUrl.query.authData;
+            if (authDataStr) {
+                try {
+                    const userProfile = JSON.parse(decodeURIComponent(authDataStr));
+                    
+                    // Dispatch login profile back to renderer (app.js)
+                    webContents.send('desktop-login-success', userProfile);
+                    
+                    // Send response page back to browser
+                    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+                    res.end(`
+                        <!DOCTYPE html>
+                        <html>
+                        <head>
+                            <title>Authorization Success</title>
+                            <style>
+                                body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f8fafc; color: #0f172a; text-align: center; padding: 60px 20px; }
+                                .card { max-width: 440px; margin: 0 auto; background: white; padding: 40px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); border: 1px solid #e2e8f0; }
+                                h1 { color: #4f46e5; margin: 0 0 12px 0; font-size: 1.6rem; }
+                                p { color: #475569; font-size: 0.95rem; line-height: 1.6; margin: 0 0 20px 0; }
+                                .badge { display: inline-block; background: #ecfdf5; color: #059669; padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 600; margin-bottom: 20px; }
+                            </style>
+                        </head>
+                        <body>
+                            <div class="card">
+                                <div class="badge">✓ Connected</div>
+                                <h1>ScanForge Desktop Authorized</h1>
+                                <p>You have successfully logged in using Google. Your account settings and dynamic redirect barcodes are now synchronized.</p>
+                                <p style="color: #94a3b8; font-size: 0.8rem; margin: 0;">You can close this tab and return to the application window.</p>
+                            </div>
+                        </body>
+                        </html>
+                    `);
+                } catch (e) {
+                    res.writeHead(400, { 'Content-Type': 'text/plain' });
+                    res.end('Invalid authorization payload');
+                }
+            } else {
+                res.writeHead(400, { 'Content-Type': 'text/plain' });
+                res.end('Missing authorization data');
+            }
+
+            // Shutdown server gracefully
+            setTimeout(() => {
+                if (authServer) {
+                    authServer.close();
+                    authServer = null;
+                }
+            }, 1000);
+        } else {
+            res.writeHead(404, { 'Content-Type': 'text/plain' });
+            res.end('Not Found');
+        }
+    });
+
+    authServer.listen(5999, () => {
+        console.log('ScanForge: Local callback redirect server listening on port 5999');
+        // Open system browser to local auth page on local port 5999
+        shell.openExternal('http://localhost:5999/auth');
+    });
+});
+
+app.whenReady().then(() => {
+    createWindow();
+
+    app.on('activate', () => {
+        if (BrowserWindow.getAllWindows().length === 0) {
+            createWindow();
+        }
+    });
+});
+
+app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') {
+        app.quit();
+    }
+});

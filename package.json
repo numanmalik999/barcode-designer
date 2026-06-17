@@ -5,10 +5,37 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "ship": "node package-app.js"
+    "ship": "node package-app.js",
+    "dist": "electron-builder --win"
   },
   "devDependencies": {
     "electron": "^31.0.0",
+    "electron-builder": "^26.15.3",
     "electron-packager": "^17.1.2"
+  },
+  "build": {
+    "appId": "com.scanforge.barcodedesigner",
+    "productName": "ScanForge",
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ScanForge"
+    },
+    "files": [
+      "index.html",
+      "app.js",
+      "styles.css",
+      "qrcode.min.js",
+      "jsbarcode.all.min.js",
+      "main.js",
+      "preload.js",
+      "package.json",
+      "auth.html"
+    ]
   }
 }

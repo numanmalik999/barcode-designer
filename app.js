@@ -475,6 +475,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         // Google Auth and Lock Overlay UI Elements
         btnHeaderLogin: document.getElementById("btn-header-login"),
+        btnDownloadDesktop: document.getElementById("btn-download-desktop"),
         headerUserProfile: document.getElementById("header-user-profile"),
         headerUserAvatar: document.getElementById("header-user-avatar"),
         headerUserName: document.getElementById("header-user-name"),
@@ -530,29 +531,19 @@ document.addEventListener("DOMContentLoaded", () => {
             state.userProfile = null;
         }
 
-        // Initialize Firebase / Firestore if config keys are supplied
+        // Initialize Firebase config variables
         const hasRealFirebase = firebaseConfig.apiKey && firebaseConfig.apiKey !== "";
         state.firebaseConfigured = hasRealFirebase;
         
         if (hasRealFirebase && typeof firebase !== "undefined") {
             try {
                 firebase.initializeApp(firebaseConfig);
-                const db = firebase.firestore();
-                console.log("ScanForge: Connected to Live Google Cloud Firestore database successfully.");
-                
-                // Real-time listener for Firestore dynamic links
-                db.collection("dynamic_links").onSnapshot((snapshot) => {
-                    const links = [];
-                    snapshot.forEach((doc) => {
-                        links.push(doc.data());
-                    });
-                    if (links.length > 0) {
-                        state.dynamicLinks = links;
-                        renderAnalyticsTab();
-                    }
-                });
+                // Connect to Firestore immediately if already authenticated
+                if (state.isAuthenticated) {
+                    connectFirestore();
+                }
             } catch (err) {
-                console.warn("ScanForge: Firebase live database synchronization failed. Falling back to local sandbox.", err);
+                console.warn("ScanForge: Firebase initialization failed.", err);
                 state.firebaseConfigured = false;
             }
         }
@@ -579,14 +570,45 @@ document.addEventListener("DOMContentLoaded", () => {
         // Initialize printer list detection if running under Electron
         initPrinterDetection();
 
-        // Bind desktop login listener if running under Electron
+        // Bind desktop login listener and hide download button if running under Electron
         if (window.electronAPI) {
+            if (elements.btnDownloadDesktop) {
+                elements.btnDownloadDesktop.classList.add("hidden");
+            }
             window.electronAPI.onDesktopLoginSuccess((userProfile) => {
                 authenticateGoogleAccount(userProfile.name, userProfile.email, userProfile.initials);
             });
         }
 
         setTimeout(fitCanvasToScreen, 150);
+    }
+
+    let firestoreListener = null;
+
+    function connectFirestore() {
+        if (!state.firebaseConfigured || typeof firebase === "undefined") return;
+        if (firestoreListener) return; // Already connected
+
+        try {
+            const db = firebase.firestore();
+            console.log("ScanForge: Subscribing to real-time Google Cloud Firestore dynamic links...");
+            
+            firestoreListener = db.collection("dynamic_links").onSnapshot((snapshot) => {
+                const links = [];
+                snapshot.forEach((doc) => {
+                    links.push(doc.data());
+                });
+                if (links.length > 0) {
+                    state.dynamicLinks = links;
+                    renderAnalyticsTab();
+                }
+            }, (error) => {
+                console.warn("ScanForge: Firestore listener error (possibly unauthenticated):", error);
+                firestoreListener = null; // Reset on failure to allow retry on auth
+            });
+        } catch (e) {
+            console.warn("ScanForge: Failed to initialize Firestore connection:", e);
+        }
     }
 
     function setupEventListeners() {
@@ -3494,6 +3516,9 @@ document.addEventListener("DOMContentLoaded", () => {
             // If live Firestore is active, save user meta block
             if (state.firebaseConfigured && typeof firebase !== "undefined") {
                 try {
+                    // Connect Firestore listener to sync dynamic links
+                    connectFirestore();
+                    
                     const db = firebase.firestore();
                     db.collection("users").doc(email).set({
                         name: name,
@@ -3548,6 +3573,13 @@ document.addEventListener("DOMContentLoaded", () => {
             // Sign out of live Firebase Auth session if configured
             if (state.firebaseConfigured && typeof firebase !== "undefined" && firebase.auth) {
                 try {
+                    // Unsubscribe from Firestore snapshot listener
+                    if (firestoreListener) {
+                        firestoreListener();
+                        firestoreListener = null;
+                        console.log("ScanForge: Unsubscribed from Firestore dynamic links listener.");
+                    }
+                    
                     firebase.auth().signOut().then(() => {
                         console.log("ScanForge: Signed out of live Firebase Auth session.");
                     });

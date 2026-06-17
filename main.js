@@ -3,7 +3,10 @@ const path = require('path');
 const http = require('http');
 const url = require('url');
 const fs = require('fs');
+const { exec } = require('child_process');
 
+let mainWindow = null;
+let authWindow = null;
 let authServer = null;
 
 function createWindow() {
@@ -19,6 +22,11 @@ function createWindow() {
         },
         icon: path.join(__dirname, 'favicon.ico') // Fallback if icon exists
     });
+
+    mainWindow = win;
+
+    // Maximize the window by default to make it fill the screen on open
+    win.maximize();
 
     // Load the local HTML file
     win.loadFile(path.join(__dirname, 'index.html'));
@@ -104,8 +112,13 @@ ipcMain.on('start-desktop-auth', (event) => {
                                 <div class="badge">✓ Connected</div>
                                 <h1>ScanForge Desktop Authorized</h1>
                                 <p>You have successfully logged in using Google. Your account settings and dynamic redirect barcodes are now synchronized.</p>
-                                <p style="color: #94a3b8; font-size: 0.8rem; margin: 0;">You can close this tab and return to the application window.</p>
+                                <p style="color: #94a3b8; font-size: 0.8rem; margin: 0;">This window will close automatically.</p>
                             </div>
+                            <script>
+                                setTimeout(() => {
+                                    window.close();
+                                }, 1500);
+                            </script>
                         </body>
                         </html>
                     `);
@@ -124,17 +137,33 @@ ipcMain.on('start-desktop-auth', (event) => {
                     authServer.close();
                     authServer = null;
                 }
-            }, 1000);
+            }, 2000);
         } else {
             res.writeHead(404, { 'Content-Type': 'text/plain' });
             res.end('Not Found');
         }
     });
-
     authServer.listen(5999, () => {
         console.log('ScanForge: Local callback redirect server listening on port 5999');
-        // Open system browser to local auth page on local port 5999
-        shell.openExternal('http://localhost:5999/auth');
+        
+        // Use hosted production auth on Vercel when packaged, local auth for development
+        const targetUrl = app.isPackaged
+            ? 'https://barcode-designer-ecru.vercel.app/auth.html'
+            : 'http://localhost:5999/auth';
+        
+        console.log(`ScanForge: Opening auth landing page: ${targetUrl}`);
+
+        if (process.platform === 'win32') {
+            // Launch Google Chrome in App Mode (Hides search/url bar) and bypass profile picker using default directory
+            exec(`start chrome --profile-directory="Default" --app="${targetUrl}"`, (err) => {
+                if (err) {
+                    console.warn("ScanForge: Chrome app mode launch failed, falling back to default browser:", err);
+                    shell.openExternal(targetUrl);
+                }
+            });
+        } else {
+            shell.openExternal(targetUrl);
+        }
     });
 });
 

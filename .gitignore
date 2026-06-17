@@ -4,3 +4,4 @@ dist-packaged/
 extract-electron.js
 package-app.js
 dist/
+public/

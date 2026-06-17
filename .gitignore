@@ -3,3 +3,4 @@ node_modules/
 dist-packaged/
 extract-electron.js
 package-app.js
+dist/

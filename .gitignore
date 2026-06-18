@@ -6,3 +6,4 @@ package-app.js
 dist/
 dist/*
 public/ScanForge Setup 1.2.0.exe
+public/*.exe

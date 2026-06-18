@@ -1,7 +1,7 @@
 {
   "name": "barcode-designer",
   "version": "1.4.0",
-  "description": "ScanForge - Premium Custom Barcode & QR Designer",
+  "description": "ScanForge - Free Premium Custom Barcode & QR Designer",
   "main": "main.js",
   "scripts": {
     "start": "electron .",

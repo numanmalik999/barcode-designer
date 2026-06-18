@@ -63,7 +63,7 @@ function createWindow() {
     win.loadFile(path.join(__dirname, 'index.html'));
 
     // Set page title
-    win.setTitle("ScanForge - Premium Custom Barcode & QR Designer");
+    win.setTitle("ScanForge - Free Premium Custom Barcode & QR Designer");
 
     // Hide menu bar to make the application look like a premium native product
     win.setMenuBarVisibility(false);

@@ -1,6 +1,6 @@
 {
   "name": "barcode-designer",
-  "version": "1.2.0",
+  "version": "1.4.0",
   "description": "ScanForge - Premium Custom Barcode & QR Designer",
   "main": "main.js",
   "scripts": {
@@ -17,7 +17,8 @@
     "appId": "com.scanforge.barcodedesigner",
     "productName": "ScanForge",
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "icon": "icon.ico"
     },
     "nsis": {
       "oneClick": false,
@@ -26,6 +27,14 @@
       "createStartMenuShortcut": true,
       "shortcutName": "ScanForge"
     },
+    "fileAssociations": [
+      {
+        "ext": "sfd",
+        "name": "ScanForge Design File",
+        "description": "ScanForge Design Layout and Batch Data",
+        "role": "Editor"
+      }
+    ],
     "files": [
       "index.html",
       "app.js",
@@ -35,7 +44,9 @@
       "main.js",
       "preload.js",
       "package.json",
-      "auth.html"
+      "auth.html",
+      "icon.png",
+      "icon.ico"
     ]
   }
 }

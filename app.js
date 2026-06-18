@@ -424,11 +424,23 @@ document.addEventListener("DOMContentLoaded", () => {
         manualDynamicFields: document.getElementById("manual-dynamic-fields-inputs"),
         btnAddManual: document.getElementById("btn-add-manual"),
         btnClearBatch: document.getElementById("btn-clear-batch"),
-        btnCsvTrigger: document.getElementById("btn-csv-trigger"),
+        btnCsvTrigger: document.getElementById("header-btn-import"),
         csvFileInput: document.getElementById("csv-file-input"),
         csvDropZone: document.getElementById("csv-drop-zone"),
         btnOpenSequence: document.getElementById("btn-open-sequence"),
         btnPrintBatch: document.getElementById("btn-print-batch"),
+        
+        // New Design Modal Elements
+        newDesignModal: document.getElementById("new-design-modal"),
+        btnCloseNewModal: document.getElementById("btn-close-new-modal"),
+        btnCancelNewModal: document.getElementById("btn-cancel-new-modal"),
+        btnConfirmNewDesign: document.getElementById("btn-confirm-new-design"),
+        btnHeaderNew: document.getElementById("header-btn-new"),
+        newPreset: document.getElementById("new-preset"),
+        newUnit: document.getElementById("new-unit"),
+        newWidth: document.getElementById("new-width"),
+        newHeight: document.getElementById("new-height"),
+        newRadius: document.getElementById("new-radius"),
         
         // Sequence Generator Modal Elements
         sequenceModal: document.getElementById("sequence-modal"),
@@ -577,6 +589,16 @@ document.addEventListener("DOMContentLoaded", () => {
             }
             window.electronAPI.onDesktopLoginSuccess((userProfile) => {
                 authenticateGoogleAccount(userProfile.name, userProfile.email, userProfile.initials);
+            });
+            window.electronAPI.onLoadSfdFile((fileContent) => {
+                try {
+                    const parsed = JSON.parse(fileContent);
+                    if (parsed.format === "ScanForgeDesign") {
+                        importDesignPackage(parsed);
+                    }
+                } catch (e) {
+                    console.error("Failed to parse loaded file content:", e);
+                }
             });
         }
 
@@ -1007,17 +1029,64 @@ document.addEventListener("DOMContentLoaded", () => {
             elements.bottomPanel.classList.remove("collapsed");
         });
 
-        // CSV Importer triggers
-        elements.btnCsvTrigger.addEventListener("click", () => {
-            elements.csvFileInput.click();
-        });
+        // New Design Modal Triggers
+        if (elements.btnHeaderNew) {
+            elements.btnHeaderNew.addEventListener("click", () => {
+                elements.newPreset.value = "custom";
+                elements.newUnit.value = state.unit;
+                elements.newWidth.value = state.width;
+                elements.newHeight.value = state.height;
+                elements.newRadius.value = state.radius;
+                
+                elements.newDesignModal.classList.add("active");
+            });
+        }
+
+        if (elements.btnCloseNewModal) {
+            elements.btnCloseNewModal.addEventListener("click", () => {
+                elements.newDesignModal.classList.remove("active");
+            });
+        }
+
+        if (elements.btnCancelNewModal) {
+            elements.btnCancelNewModal.addEventListener("click", () => {
+                elements.newDesignModal.classList.remove("active");
+            });
+        }
+
+        if (elements.newPreset) {
+            elements.newPreset.addEventListener("change", (e) => {
+                const preset = e.target.value;
+                if (preset === "custom") return;
+                const [w, h, unit] = parsePreset(preset);
+                elements.newUnit.value = unit;
+                elements.newWidth.value = w;
+                elements.newHeight.value = h;
+            });
+        }
+
+        if (elements.btnConfirmNewDesign) {
+            elements.btnConfirmNewDesign.addEventListener("click", () => {
+                if (confirm("Are you sure you want to create a new design? All current layout parameters, custom headers/footers, and spreadsheet data will be cleared!")) {
+                    createNewDesignLayout();
+                    elements.newDesignModal.classList.remove("active");
+                }
+            });
+        }
+
+        // Unified Importer triggers
+        if (elements.btnCsvTrigger) {
+            elements.btnCsvTrigger.addEventListener("click", () => {
+                elements.csvFileInput.click();
+            });
+        }
 
         elements.csvFileInput.addEventListener("change", (e) => {
             const file = e.target.files[0];
-            if (file) handleCSVFile(file);
+            if (file) handleImportFile(file);
         });
 
-        // Sidebar Data & CSV Operations
+        // Sidebar Data Operations
         const sidebarSeqBtn = document.getElementById("sidebar-btn-open-sequence");
         if (sidebarSeqBtn) {
             sidebarSeqBtn.addEventListener("click", () => {
@@ -1027,25 +1096,37 @@ document.addEventListener("DOMContentLoaded", () => {
             });
         }
 
-        const sidebarImportBtn = document.getElementById("sidebar-btn-csv-import");
-        if (sidebarImportBtn) {
-            sidebarImportBtn.addEventListener("click", () => {
-                closeMobileDrawer();
-                elements.csvFileInput.click();
+        // Header Export Dropdown trigger
+        const headerBtnExport = document.getElementById("header-btn-export");
+        const headerExportDropdown = document.getElementById("header-export-dropdown");
+        if (headerBtnExport && headerExportDropdown) {
+            headerBtnExport.addEventListener("click", (e) => {
+                e.stopPropagation();
+                headerExportDropdown.classList.toggle("hidden");
+            });
+            
+            window.addEventListener("click", () => {
+                headerExportDropdown.classList.add("hidden");
             });
         }
 
-        const sidebarExportBtn = document.getElementById("sidebar-btn-csv-export");
-        if (sidebarExportBtn) {
-            sidebarExportBtn.addEventListener("click", exportToCSV);
+        const btnExportDesign = document.getElementById("btn-export-design");
+        if (btnExportDesign) {
+            btnExportDesign.addEventListener("click", () => {
+                exportDesignPackage();
+                if (headerExportDropdown) headerExportDropdown.classList.add("hidden");
+            });
         }
 
-        const batchExportBtn = document.getElementById("btn-csv-export");
-        if (batchExportBtn) {
-            batchExportBtn.addEventListener("click", exportToCSV);
+        const btnExportCsv = document.getElementById("btn-export-csv");
+        if (btnExportCsv) {
+            btnExportCsv.addEventListener("click", () => {
+                exportToCSV();
+                if (headerExportDropdown) headerExportDropdown.classList.add("hidden");
+            });
         }
 
-        // Drag and drop CSV handlers
+        // Drag and drop handlers
         window.addEventListener("dragenter", (e) => {
             if (state.workspaceMode === "batch" && elements.bottomPanel.contains(e.target) && !elements.bottomPanel.classList.contains("collapsed")) {
                 elements.csvDropZone.classList.add("active");
@@ -1068,7 +1149,7 @@ document.addEventListener("DOMContentLoaded", () => {
             elements.csvDropZone.classList.remove("active");
             
             const file = e.dataTransfer.files[0];
-            if (file) handleCSVFile(file);
+            if (file) handleImportFile(file);
         });
 
         // Print Buttons
@@ -2373,13 +2454,244 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    function handleCSVFile(file) {
+    function createNewDesignLayout() {
+        // Clear all batch data
+        state.batchItems = [];
+        state.selectedItemId = 0;
+        state.workspaceMode = "single";
+        
+        // Reset tabs to Design
+        const designTabBtn = document.querySelector(".tab-btn[data-tab='design']");
+        if (designTabBtn) designTabBtn.click();
+        
+        // Reset mode tabs in header
+        elements.btnModeSingle.classList.add("active");
+        elements.btnModeBatch.classList.remove("active");
+        elements.appContainer.classList.add("single-mode-active");
+
+        // Apply visual inputs from modal
+        state.unit = elements.newUnit.value;
+        state.width = parseFloat(elements.newWidth.value) || 70.0;
+        state.height = parseFloat(elements.newHeight.value) || 30.0;
+        state.radius = parseFloat(elements.newRadius.value) || 4;
+        state.padding = 12; // Reset standard padding
+        state.labelBg = "#ffffff"; // Reset standard bg
+        state.borderStyle = "solid"; // Reset standard border
+
+        // Reset barcode parameters to standard CODE128
+        state.symbology = "CODE128";
+        state.codeCategory = "barcode";
+        state.barcodeValue = "BF-987654";
+        state.barWidth = 2;
+        state.barHeight = 50;
+        state.qrSize = 100;
+        state.showText = true;
+        state.textSize = 14;
+        state.barcodeColor = "#000000";
+        state.barcodeBg = "#ffffff";
+        state.barcodeX = 10;
+        state.barcodeY = 28;
+        state.barcodeWidth = 80;
+
+        // Reset text fields to default header and footer
+        state.textFields = [
+            {
+                id: "header",
+                name: "Header",
+                content: "SCANFORGE LABS",
+                position: "above", 
+                size: 14,
+                weight: "600",
+                align: "center",
+                spacing: 4,
+                enabled: true,
+                collapsed: false,
+                x: 5,
+                y: 8,
+                width: 90
+            },
+            {
+                id: "footer",
+                name: "Footer",
+                content: "* PRE-RELEASE VERSION *",
+                position: "below",
+                size: 11,
+                weight: "400",
+                align: "center",
+                spacing: 6,
+                enabled: true,
+                collapsed: false,
+                x: 5,
+                y: 78,
+                width: 90
+            }
+        ];
+
+        // Synchronize and re-render everything
+        syncInputsFromState();
+        renderTextFieldsSidebar();
+        renderActivePreview();
+        updateBatchTable();
+        
+        setTimeout(fitCanvasToScreen, 150);
+    }
+
+    function handleImportFile(file) {
+        const name = file.name.toLowerCase();
         const reader = new FileReader();
-        reader.onload = function (e) {
-            const text = e.target.result;
-            parseCSVText(text);
+        
+        if (name.endsWith(".json") || name.endsWith(".sf") || name.endsWith(".sfd")) {
+            reader.onload = function (e) {
+                const text = e.target.result;
+                try {
+                    const parsed = JSON.parse(text);
+                    if (parsed.format === "ScanForgeDesign") {
+                        importDesignPackage(parsed);
+                    } else {
+                        alert("Invalid design package format.");
+                    }
+                } catch (err) {
+                    alert("Error parsing design package: " + err.message);
+                }
+            };
+            reader.readAsText(file);
+        } else {
+            // Treat as CSV
+            reader.onload = function (e) {
+                const text = e.target.result;
+                parseCSVText(text);
+            };
+            reader.readAsText(file);
+        }
+    }
+
+    function importDesignPackage(pkg) {
+        if (!pkg.layout || !pkg.barcode || !pkg.textFields) {
+            alert("Incomplete design package data.");
+            return;
+        }
+
+        // Apply layout
+        state.unit = pkg.layout.unit || "mm";
+        state.width = pkg.layout.width || 70.0;
+        state.height = pkg.layout.height || 30.0;
+        state.padding = pkg.layout.padding !== undefined ? pkg.layout.padding : 12;
+        state.radius = pkg.layout.radius !== undefined ? pkg.layout.radius : 4;
+        state.labelBg = pkg.layout.labelBg || "#ffffff";
+        state.borderStyle = pkg.layout.borderStyle || "solid";
+
+        // Apply barcode parameters
+        state.symbology = pkg.barcode.symbology || "CODE128";
+        state.codeCategory = pkg.barcode.codeCategory || "barcode";
+        state.barWidth = pkg.barcode.barWidth !== undefined ? pkg.barcode.barWidth : 2;
+        state.barHeight = pkg.barcode.barHeight !== undefined ? pkg.barcode.barHeight : 50;
+        state.qrSize = pkg.barcode.qrSize !== undefined ? pkg.barcode.qrSize : 100;
+        state.showText = pkg.barcode.showText !== undefined ? pkg.barcode.showText : true;
+        state.textSize = pkg.barcode.textSize !== undefined ? pkg.barcode.textSize : 14;
+        state.barcodeColor = pkg.barcode.barcodeColor || "#000000";
+        state.barcodeBg = pkg.barcode.barcodeBg || "#ffffff";
+        state.barcodeX = pkg.barcode.barcodeX !== undefined ? pkg.barcode.barcodeX : 10;
+        state.barcodeY = pkg.barcode.barcodeY !== undefined ? pkg.barcode.barcodeY : 28;
+        state.barcodeWidth = pkg.barcode.barcodeWidth !== undefined ? pkg.barcode.barcodeWidth : 80;
+        state.barcodeValue = pkg.barcode.barcodeValue || "";
+
+        // Apply text fields
+        state.textFields = pkg.textFields || [];
+
+        // Apply printing settings
+        if (pkg.printing) {
+            state.printMode = pkg.printing.printMode || "roll";
+            state.gridCols = pkg.printing.gridCols !== undefined ? pkg.printing.gridCols : 3;
+            state.gridRows = pkg.printing.gridRows !== undefined ? pkg.printing.gridRows : 7;
+            state.gridGapX = pkg.printing.gridGapX !== undefined ? pkg.printing.gridGapX : 2;
+            state.gridGapY = pkg.printing.gridGapY !== undefined ? pkg.printing.gridGapY : 0;
+            state.gridMarginTop = pkg.printing.gridMarginTop !== undefined ? pkg.printing.gridMarginTop : 10;
+            state.gridMarginLeft = pkg.printing.gridMarginLeft !== undefined ? pkg.printing.gridMarginLeft : 10;
+            state.gridShowCutLines = pkg.printing.gridShowCutLines !== undefined ? pkg.printing.gridShowCutLines : true;
+        }
+
+        // Apply batch items
+        state.batchItems = pkg.batchItems || [];
+        
+        // Synchronize all inputs, preview and spreadsheet table
+        syncInputsFromState();
+        renderTextFieldsSidebar();
+        renderActivePreview();
+        
+        if (state.batchItems.length > 0) {
+            state.workspaceMode = "batch";
+            elements.btnModeBatch.classList.add("active");
+            elements.btnModeSingle.classList.remove("active");
+            elements.appContainer.classList.remove("single-mode-active");
+            
+            updateBatchTable();
+            selectBatchItem(state.batchItems[0].id);
+        } else {
+            state.workspaceMode = "single";
+            elements.btnModeSingle.classList.add("active");
+            elements.btnModeBatch.classList.remove("active");
+            elements.appContainer.classList.add("single-mode-active");
+            state.selectedItemId = 0;
+            renderActivePreview();
+        }
+
+        setTimeout(fitCanvasToScreen, 150);
+    }
+
+    function exportDesignPackage() {
+        const designPackage = {
+            format: "ScanForgeDesign",
+            version: "1.2",
+            layout: {
+                unit: state.unit,
+                width: state.width,
+                height: state.height,
+                padding: state.padding,
+                radius: state.radius,
+                labelBg: state.labelBg,
+                borderStyle: state.borderStyle
+            },
+            barcode: {
+                symbology: state.symbology,
+                codeCategory: state.codeCategory,
+                barWidth: state.barWidth,
+                barHeight: state.barHeight,
+                qrSize: state.qrSize,
+                showText: state.showText,
+                textSize: state.textSize,
+                barcodeColor: state.barcodeColor,
+                barcodeBg: state.barcodeBg,
+                barcodeX: state.barcodeX,
+                barcodeY: state.barcodeY,
+                barcodeWidth: state.barcodeWidth,
+                barcodeValue: state.barcodeValue
+            },
+            textFields: state.textFields,
+            printing: {
+                printMode: state.printMode,
+                gridCols: state.gridCols,
+                gridRows: state.gridRows,
+                gridGapX: state.gridGapX,
+                gridGapY: state.gridGapY,
+                gridMarginTop: state.gridMarginTop,
+                gridMarginLeft: state.gridMarginLeft,
+                gridShowCutLines: state.gridShowCutLines
+            },
+            batchItems: state.batchItems
         };
-        reader.readAsText(file);
+
+        const jsonContent = JSON.stringify(designPackage, null, 2);
+        const blob = new Blob([jsonContent], { type: "application/json;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.setAttribute("href", url);
+        
+        const fileName = `scanforge-design-${Date.now()}.sfd`;
+        link.setAttribute("download", fileName);
+        link.style.visibility = "hidden";
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
     }
 
     function parseCSVText(text) {
@@ -2402,6 +2714,11 @@ document.addEventListener("DOMContentLoaded", () => {
             
             let barcodeVal = cleanCSVCell(cols[0]);
             if (!barcodeVal) continue;
+
+            // Skip CSV Header row (e.g. "Barcode Data" or "Barcode")
+            if (i === 0 && (barcodeVal.toLowerCase() === "barcode data" || barcodeVal.toLowerCase() === "barcode")) {
+                continue;
+            }
             
             const overrides = {};
             // Map subsequent CSV columns to active custom fields in order

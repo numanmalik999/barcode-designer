@@ -2004,3 +2004,34 @@ html[data-theme="light"] .lock-overlay-panel {
     }
 }
 
+/* Header Export Dropdown styles */
+.export-dropdown-container {
+    position: relative;
+    display: inline-flex;
+}
+
+#header-export-dropdown {
+    transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+#header-export-dropdown.hidden {
+    display: none !important;
+}
+
+#header-export-dropdown button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    color: var(--text-primary);
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+#header-export-dropdown button:hover {
+    background-color: var(--bg-tertiary) !important;
+}
+

@@ -9,6 +9,37 @@ let mainWindow = null;
 let authWindow = null;
 let authServer = null;
 
+// Single Instance Lock
+const gotTheLock = app.requestSingleInstanceLock();
+if (!gotTheLock) {
+    app.quit();
+} else {
+    app.on('second-instance', (event, argv, workingDirectory) => {
+        if (mainWindow) {
+            if (mainWindow.isMinimized()) mainWindow.restore();
+            mainWindow.focus();
+            
+            // Find file argument in second-instance arguments list
+            const filePath = argv.find(arg => arg.endsWith('.sfd'));
+            if (filePath) {
+                loadFileFromPath(filePath);
+            }
+        }
+    });
+}
+
+function loadFileFromPath(filePath) {
+    if (!mainWindow) return;
+    try {
+        if (fs.existsSync(filePath)) {
+            const content = fs.readFileSync(filePath, 'utf8');
+            mainWindow.webContents.send('load-sfd-file', content);
+        }
+    } catch (err) {
+        console.error("Failed to read file:", err);
+    }
+}
+
 function createWindow() {
     const win = new BrowserWindow({
         width: 1280,
@@ -20,7 +51,7 @@ function createWindow() {
             contextIsolation: true,
             preload: path.join(__dirname, 'preload.js')
         },
-        icon: path.join(__dirname, 'favicon.ico') // Fallback if icon exists
+        icon: path.join(__dirname, 'icon.png') // Use new premium app icon
     });
 
     mainWindow = win;
@@ -36,6 +67,14 @@ function createWindow() {
 
     // Hide menu bar to make the application look like a premium native product
     win.setMenuBarVisibility(false);
+
+    // Check startup argv once page finished loading
+    win.webContents.on('did-finish-load', () => {
+        const filePath = process.argv.find(arg => arg.endsWith('.sfd'));
+        if (filePath) {
+            loadFileFromPath(filePath);
+        }
+    });
 }
 
 // Global IPC event listeners

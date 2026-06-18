@@ -76,6 +76,50 @@
             </div>
 
             <div class="header-actions">
+                <!-- New Design Button -->
+                <button id="header-btn-new" class="btn btn-secondary" title="Start a New Design" style="font-size: 0.85rem; padding: 6px 12px; height: 36px; gap: 6px;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle;">
+                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                        <line x1="12" y1="8" x2="12" y2="16"></line>
+                        <line x1="8" y1="12" x2="16" y2="12"></line>
+                    </svg>
+                    New Design
+                </button>
+
+                <!-- Import Design / Data Button -->
+                <button id="header-btn-import" class="btn btn-secondary" title="Import ScanForge Design (.sfd, .json) or Spreadsheet (.csv)" style="font-size: 0.85rem; padding: 6px 12px; height: 36px; gap: 6px;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle;">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="17 8 12 3 7 8"></polyline>
+                        <line x1="12" y1="3" x2="12" y2="15"></line>
+                    </svg>
+                    Import
+                </button>
+
+                <!-- Export Design / Data Dropdown Button -->
+                <div class="export-dropdown-container" style="position: relative; display: inline-flex;">
+                    <button id="header-btn-export" class="btn btn-secondary" title="Export Design or Spreadsheet Data" style="font-size: 0.85rem; padding: 6px 12px; height: 36px; gap: 6px;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle;">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="7 10 12 15 17 10"></polyline>
+                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                        Export
+                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="margin-left: 2px; vertical-align: middle;">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                    </button>
+                    <!-- Export Options Dropdown -->
+                    <div id="header-export-dropdown" class="hidden" style="position: absolute; top: 42px; right: 0; width: 220px; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 12px; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45); padding: 8px; display: flex; flex-direction: column; gap: 4px; z-index: 1000; backdrop-filter: blur(10px);">
+                        <button id="btn-export-design" class="btn btn-secondary btn-full" style="justify-content: flex-start; text-align: left; font-size: 0.85rem; height: 36px; border: none; background: transparent; padding: 6px 12px;">
+                            📁 Design Package (.sfd)
+                        </button>
+                        <button id="btn-export-csv" class="btn btn-secondary btn-full" style="justify-content: flex-start; text-align: left; font-size: 0.85rem; height: 36px; border: none; background: transparent; padding: 6px 12px;">
+                            📊 Spreadsheet Data (.csv)
+                        </button>
+                    </div>
+                </div>
+
                 <!-- Download Desktop App Button -->
                 <a id="btn-download-desktop"
                     href="https://github.com/numanmalik999/barcode-designer/releases/download/1.2.0/ScanForge.Setup.1.2.0.exe"
@@ -501,28 +545,6 @@
                                 </svg>
                                 Generate Sequence
                             </button>
-                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-                                <button class="btn btn-secondary" id="sidebar-btn-csv-import"
-                                    title="Import barcode data from a CSV file">
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                        stroke-width="2" style="vertical-align: middle; margin-right: 4px;">
-                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                                        <polyline points="17 8 12 3 7 8" />
-                                        <line x1="12" y1="3" x2="12" y2="15" />
-                                    </svg>
-                                    Import CSV
-                                </button>
-                                <button class="btn btn-secondary" id="sidebar-btn-csv-export"
-                                    title="Export barcodes and fields to a CSV file">
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                        stroke-width="2" style="vertical-align: middle; margin-right: 4px;">
-                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                                        <polyline points="7 10 12 15 17 10" />
-                                        <line x1="12" y1="3" x2="12" y2="15" />
-                                    </svg>
-                                    Export CSV
-                                </button>
-                            </div>
                         </div>
                     </div>
                 </div>
@@ -893,30 +915,8 @@
                         Generate Sequence
                     </button>
 
-                    <!-- CSV Operations -->
-                    <div class="csv-upload-wrapper" style="display: flex; gap: 8px;">
-                        <input type="file" id="csv-file-input" accept=".csv,.txt" style="display: none;">
-                        <button class="btn btn-secondary" id="btn-csv-trigger"
-                            title="Import barcode data from a CSV file">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                stroke-width="2">
-                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                                <polyline points="17 8 12 3 7 8" />
-                                <line x1="12" y1="3" x2="12" y2="15" />
-                            </svg>
-                            Import CSV
-                        </button>
-                        <button class="btn btn-secondary" id="btn-csv-export"
-                            title="Export barcodes and fields to a CSV file">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                stroke-width="2">
-                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                                <polyline points="7 10 12 15 17 10" />
-                                <line x1="12" y1="3" x2="12" y2="15" />
-                            </svg>
-                            Export CSV
-                        </button>
-                    </div>
+                    <!-- Hidden File Input for Unified Importing (Design package .sfd / .json & spreadsheet .csv) -->
+                    <input type="file" id="csv-file-input" accept=".csv,.txt,.json,.sf,.sfd" style="display: none;">
 
                     <!-- Actions -->
                     <button class="btn btn-secondary" id="btn-clear-batch">Clear All</button>
@@ -1277,6 +1277,64 @@
 
             <!-- Home Indicator Bar -->
             <div class="phone-home-indicator"></div>
+        </div>
+    </div>
+
+    <!-- Dialog Modal: New Design Setup -->
+    <div class="modal-overlay" id="new-design-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2>New Barcode Design Setup</h2>
+                <button class="modal-close" id="btn-close-new-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="modal-description" style="margin-bottom: 16px; color: var(--text-secondary); font-size: 0.85rem; line-height: 1.4;">Create a fresh layout. This will clear all current batch data, text fields, and custom styling parameters.</p>
+
+                <div class="form-row" style="margin-bottom: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <div class="form-field" style="display: flex; flex-direction: column; gap: 6px;">
+                        <label for="new-preset" style="font-size: 0.8rem; color: var(--text-secondary); font-weight: 500;">Dimension Preset</label>
+                        <select id="new-preset" style="width: 100%; background-color: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-primary); padding: 8px 12px; border-radius: 6px; font-size: 0.9rem;">
+                            <option value="custom" selected>Custom Size</option>
+                            <option value="70x30">70 x 30 mm (Standard Product)</option>
+                            <option value="50x25">50 x 25 mm (Small Jewelry)</option>
+                            <option value="100x50">100 x 50 mm (Medium Shipping)</option>
+                            <option value="100x150">100 x 150 mm (Large 4"x6" Cargo)</option>
+                            <option value="1.5x1">1.5" x 1.0" (Standard Roll)</option>
+                            <option value="3x2">3.0" x 2.0" (Medium Roll)</option>
+                        </select>
+                    </div>
+                    <div class="form-field" style="display: flex; flex-direction: column; gap: 6px;">
+                        <label for="new-unit" style="font-size: 0.8rem; color: var(--text-secondary); font-weight: 500;">Measurement Unit</label>
+                        <select id="new-unit" style="width: 100%; background-color: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-primary); padding: 8px 12px; border-radius: 6px; font-size: 0.9rem;">
+                            <option value="mm" selected>Millimeters (mm)</option>
+                            <option value="in">Inches (in)</option>
+                            <option value="px">Pixels (px)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-row" style="margin-bottom: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <div class="form-field" style="display: flex; flex-direction: column; gap: 6px;">
+                        <label for="new-width" style="font-size: 0.8rem; color: var(--text-secondary); font-weight: 500;">Label Width</label>
+                        <input type="number" id="new-width" min="10" max="1000" step="0.5" value="70" style="width: 100%; background-color: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-primary); padding: 8px 12px; border-radius: 6px; font-size: 0.9rem;">
+                    </div>
+                    <div class="form-field" style="display: flex; flex-direction: column; gap: 6px;">
+                        <label for="new-height" style="font-size: 0.8rem; color: var(--text-secondary); font-weight: 500;">Label Height</label>
+                        <input type="number" id="new-height" min="10" max="1000" step="0.5" value="30" style="width: 100%; background-color: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-primary); padding: 8px 12px; border-radius: 6px; font-size: 0.9rem;">
+                    </div>
+                </div>
+
+                <div class="form-row" style="margin-bottom: 12px;">
+                    <div class="form-field" style="display: flex; flex-direction: column; gap: 6px; grid-column: span 2;">
+                        <label for="new-radius" style="font-size: 0.8rem; color: var(--text-secondary); font-weight: 500;">Corner Radius (px)</label>
+                        <input type="number" id="new-radius" min="0" max="50" value="4" style="width: 100%; background-color: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-primary); padding: 8px 12px; border-radius: 6px; font-size: 0.9rem;">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px;">
+                <button class="btn btn-secondary" id="btn-cancel-new-modal">Cancel</button>
+                <button class="btn btn-primary" id="btn-confirm-new-design">Create Design</button>
+            </div>
         </div>
     </div>
 

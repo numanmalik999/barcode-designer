@@ -4,6 +4,28 @@
 
 document.addEventListener("DOMContentLoaded", () => {
     
+    // Automatically display version number from package.json/electron
+    if (window.electronAPI && window.electronAPI.getVersion) {
+        window.electronAPI.getVersion().then(version => {
+            const versionBadge = document.querySelector('.badge');
+            if (versionBadge) versionBadge.textContent = `v${version}`;
+        }).catch(() => {
+            fallbackFetchVersion();
+        });
+    } else {
+        fallbackFetchVersion();
+    }
+
+    function fallbackFetchVersion() {
+        fetch('package.json')
+            .then(res => res.json())
+            .then(pkg => {
+                const versionBadge = document.querySelector('.badge');
+                if (versionBadge) versionBadge.textContent = `v${pkg.version}`;
+            })
+            .catch(err => console.warn('Could not fetch version:', err));
+    }
+    
     /* ==========================================================================
        GOOGLE CLOUD FIRESTORE / FIREBASE PRODUCTION CONFIGURATION
        To connect ScanForge to a live database in production:

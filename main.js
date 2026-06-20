@@ -78,6 +78,10 @@ function createWindow() {
 }
 
 // Global IPC event listeners
+ipcMain.handle('get-app-version', () => {
+    return app.getVersion();
+});
+
 ipcMain.handle('get-printers', async (event) => {
     return await event.sender.getPrintersAsync();
 });

@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('electronAPI', {
+    getVersion: () => ipcRenderer.invoke('get-app-version'),
     getPrinters: () => ipcRenderer.invoke('get-printers'),
     printSilent: (options) => ipcRenderer.send('print-silent', options),
     startDesktopAuth: () => ipcRenderer.send('start-desktop-auth'),

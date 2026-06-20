@@ -1,0 +1,75 @@
+name: Build and Release
+
+on:
+  push:
+    branches:
+      - main # Trigger on every push to the main branch
+
+permissions:
+  contents: write # Required to push tags and upload release assets
+
+jobs:
+  release:
+    name: Build & Release Windows App
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Fetch all history and tags
+
+      - name: Detect Version and Auto-Tag
+        id: tag_check
+        run: |
+          # Read version from package.json
+          $packageJson = Get-Content -Raw -Path package.json | ConvertFrom-Json
+          $version = $packageJson.version
+          $tag = "v$version"
+          echo "Detected version in package.json: $version"
+
+          # Fetch all remote tags
+          git fetch --tags
+
+          # Check if tag already exists
+          $tagExists = git tag -l $tag
+          if (-not $tagExists) {
+            echo "New version detected. Auto-tagging commit with $tag..."
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git tag $tag
+            git push origin $tag
+            echo "should_release=true" >> $env:GITHUB_OUTPUT
+            echo "tag_name=$tag" >> $env:GITHUB_OUTPUT
+          } else {
+            echo "Tag $tag already exists. Skipping release build."
+            echo "should_release=false" >> $env:GITHUB_OUTPUT
+          }
+
+      - name: Setup Node.js Environment
+        if: steps.tag_check.outputs.should_release == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Dependencies
+        if: steps.tag_check.outputs.should_release == 'true'
+        run: npm install
+
+      - name: Build and Package Installer
+        if: steps.tag_check.outputs.should_release == 'true'
+        run: npm run dist
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create GitHub Release and Upload Installer
+        if: steps.tag_check.outputs.should_release == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag_check.outputs.tag_name }}
+          name: Release ${{ steps.tag_check.outputs.tag_name }}
+          files: |
+            dist/*.exe
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

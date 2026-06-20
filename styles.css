@@ -818,21 +818,116 @@ input:checked + .slider:before {
 
 .resize-handle {
     position: absolute;
-    right: -3px;
-    top: 15%;
-    width: 6px;
-    height: 70%;
+    width: 8px;
+    height: 8px;
     background-color: var(--accent-color);
     border: 1px solid #ffffff;
-    border-radius: 3px;
-    cursor: ew-resize;
+    border-radius: 50%;
     z-index: 100;
+    box-sizing: border-box;
+    transition: transform 0.15s ease, background-color 0.15s ease;
 }
 
 .resize-handle:hover {
     background-color: var(--accent-hover);
-    transform: scaleX(1.3);
+    transform: scale(1.3);
 }
+
+.handle-n {
+    top: -4px;
+    left: calc(50% - 4px);
+    cursor: ns-resize;
+}
+
+.handle-s {
+    bottom: -4px;
+    left: calc(50% - 4px);
+    cursor: ns-resize;
+}
+
+.handle-e {
+    right: -4px;
+    top: calc(50% - 4px);
+    cursor: ew-resize;
+}
+
+.handle-w {
+    left: -4px;
+    top: calc(50% - 4px);
+    cursor: ew-resize;
+}
+
+.handle-nw {
+    top: -4px;
+    left: -4px;
+    cursor: nwse-resize;
+}
+
+.handle-ne {
+    top: -4px;
+    right: -4px;
+    cursor: nesw-resize;
+}
+
+.handle-sw {
+    bottom: -4px;
+    left: -4px;
+    cursor: nesw-resize;
+}
+
+.handle-se {
+    bottom: -4px;
+    right: -4px;
+    cursor: nwse-resize;
+}
+
+/* Inline Barcode Editor Style */
+.inline-barcode-editor {
+    outline: none;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.25) !important;
+    border: 2px solid var(--accent-color) !important;
+    transition: border-color 0.15s ease;
+}
+
+/* Image/Icon Field Canvas & Sidebar Elements */
+.image-field-container {
+    padding: 0;
+    border: 1px dashed transparent;
+    cursor: grab;
+}
+
+.image-field-container:active {
+    cursor: grabbing;
+}
+
+.field-thumbnail-container {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 10px;
+    background-color: rgba(0, 0, 0, 0.1);
+    padding: 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+}
+
+.field-thumbnail-preview {
+    width: 48px;
+    height: 48px;
+    border-radius: 4px;
+    background-color: #ffffff;
+    border: 1px solid var(--border-color);
+    object-fit: contain;
+    display: block;
+}
+
+.field-thumbnail-info {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
 
 /* Viewport Details Footer */
 .canvas-footer {

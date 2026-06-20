@@ -309,7 +309,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
         // User authentication state
         isAuthenticated: false,
-        userProfile: null
+        userProfile: null,
+        imageFields: []
     };
 
     // DOM Elements
@@ -369,6 +370,8 @@ document.addEventListener("DOMContentLoaded", () => {
         // Custom Fields inputs
         btnAddHeader: document.getElementById("btn-add-header"),
         btnAddFooter: document.getElementById("btn-add-footer"),
+        btnAddImage: document.getElementById("btn-add-image"),
+        imageFileInput: document.getElementById("image-file-input"),
         dynamicFieldsList: document.getElementById("dynamic-fields-list"),
 
         // Inputs: Layout Dimensions
@@ -738,6 +741,40 @@ document.addEventListener("DOMContentLoaded", () => {
         elements.btnAddFooter.addEventListener("click", () => {
             addCustomField("below");
         });
+
+        // Add Image Button
+        if (elements.btnAddImage) {
+            elements.btnAddImage.addEventListener("click", () => {
+                elements.imageFileInput.click();
+            });
+        }
+
+        if (elements.imageFileInput) {
+            elements.imageFileInput.addEventListener("change", (e) => {
+                const file = e.target.value ? e.target.files[0] : null;
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = function(event) {
+                        const newField = {
+                            id: `image_${Date.now()}`,
+                            name: `Image ${state.imageFields.length + 1}`,
+                            src: event.target.result,
+                            x: 25,
+                            y: 25,
+                            width: 30,
+                            height: 30,
+                            enabled: true,
+                            collapsed: false
+                        };
+                        state.imageFields.push(newField);
+                        renderTextFieldsSidebar();
+                        renderActivePreview();
+                    };
+                    reader.readAsDataURL(file);
+                    e.target.value = "";
+                }
+            });
+        }
 
         // Code Category Segment Buttons
         if (elements.codeCategoryControl) {
@@ -1401,10 +1438,86 @@ document.addEventListener("DOMContentLoaded", () => {
     let dragStartPercentX = 0;
     let dragStartPercentY = 0;
     let dragStartWidth = 0;
+    let dragStartHeight = 0;
 
     function setupDragAndDrop() {
+        // Double click to edit barcode value inline
+        const bContainer = document.getElementById("barcode-container-el");
+        if (bContainer) {
+            bContainer.addEventListener("dblclick", (e) => {
+                // Prevent duplicate overlays if already editing
+                if (bContainer.querySelector(".inline-barcode-editor")) return;
+                
+                let activeItem = null;
+                if (state.workspaceMode === "batch" && state.selectedItemId > 0) {
+                    activeItem = state.batchItems.find(i => i.id === state.selectedItemId);
+                }
+                const currentVal = (activeItem) ? activeItem.barcode : state.barcodeValue;
+                
+                const input = document.createElement("input");
+                input.type = "text";
+                input.className = "inline-barcode-editor";
+                input.value = currentVal;
+                
+                // Style input to overlay nicely
+                input.style.position = "absolute";
+                input.style.left = "50%";
+                input.style.top = "50%";
+                input.style.transform = "translate(-50%, -50%)";
+                input.style.width = "90%";
+                input.style.padding = "6px 10px";
+                input.style.fontSize = "0.9rem";
+                input.style.fontFamily = "var(--font-mono)";
+                input.style.border = "2px solid var(--accent-color)";
+                input.style.borderRadius = "6px";
+                input.style.backgroundColor = "var(--bg-secondary)";
+                input.style.color = "var(--text-primary)";
+                input.style.textAlign = "center";
+                input.style.zIndex = "200";
+                
+                bContainer.appendChild(input);
+                input.focus();
+                input.select();
+                
+                const saveValue = () => {
+                    const newVal = input.value.trim();
+                    if (newVal) {
+                        state.barcodeValue = newVal;
+                        if (elements.barcodeValueInput) {
+                            elements.barcodeValueInput.value = newVal;
+                        }
+                        if (state.workspaceMode === "batch" && state.selectedItemId > 0) {
+                            updateActiveItemProperty('barcode', newVal);
+                        }
+                    }
+                    input.remove();
+                    renderActivePreview();
+                };
+                
+                input.addEventListener("keydown", (evt) => {
+                    if (evt.key === "Enter") {
+                        saveValue();
+                    } else if (evt.key === "Escape") {
+                        input.remove();
+                        renderActivePreview();
+                    }
+                });
+                
+                input.addEventListener("blur", () => {
+                    saveValue();
+                });
+                
+                e.stopPropagation();
+            });
+        }
+
         // Event delegation on label card to listen to mousedown on fields/barcode/resize-handles
         elements.labelCard.addEventListener("mousedown", (e) => {
+            // If clicking inside the barcode inline editor input, do not drag
+            if (e.target.closest(".inline-barcode-editor")) {
+                return;
+            }
+
             // Check if user clicked a resize handle
             const resizeHandle = e.target.closest(".resize-handle");
             
@@ -1412,16 +1525,37 @@ document.addEventListener("DOMContentLoaded", () => {
                 const parentEl = resizeHandle.parentElement;
                 const isBarcode = parentEl.classList.contains("barcode-container");
                 const fieldId = isBarcode ? "barcode" : parentEl.getAttribute("data-id");
+                const direction = resizeHandle.getAttribute("data-direction");
 
-                activeResizeElement = parentEl;
+                activeResizeElement = {
+                    el: parentEl,
+                    dir: direction,
+                    isBarcode: isBarcode,
+                    fieldId: fieldId
+                };
                 dragStartMouseX = e.clientX;
+                dragStartMouseY = e.clientY;
 
                 if (isBarcode) {
+                    dragStartPercentX = state.barcodeX;
+                    dragStartPercentY = state.barcodeY;
                     dragStartWidth = state.barcodeWidth;
+                    dragStartHeight = state.symbology.startsWith("QR_") ? state.qrSize : state.barHeight;
                 } else {
                     const field = state.textFields.find(f => f.id === fieldId);
                     if (field) {
+                        dragStartPercentX = field.x;
+                        dragStartPercentY = field.y;
                         dragStartWidth = field.width;
+                        dragStartHeight = field.size;
+                    } else {
+                        const imgField = state.imageFields.find(f => f.id === fieldId);
+                        if (imgField) {
+                            dragStartPercentX = imgField.x;
+                            dragStartPercentY = imgField.y;
+                            dragStartWidth = imgField.width;
+                            dragStartHeight = imgField.height;
+                        }
                     }
                 }
                 
@@ -1467,6 +1601,12 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (field) {
                     dragStartPercentX = field.x;
                     dragStartPercentY = field.y;
+                } else {
+                    const imgField = state.imageFields.find(f => f.id === fieldId);
+                    if (imgField) {
+                        dragStartPercentX = imgField.x;
+                        dragStartPercentY = imgField.y;
+                    }
                 }
             }
 
@@ -1482,20 +1622,126 @@ document.addEventListener("DOMContentLoaded", () => {
 
             // 1. Resizing Action
             if (activeResizeElement) {
+                const { el, dir, isBarcode, fieldId } = activeResizeElement;
                 const dx = e.clientX - dragStartMouseX;
-                const dPctW = (dx / zoomScale) / unscaledCardWidth * 100;
+                const dy = e.clientY - dragStartMouseY;
+
+                const dxUnscaled = dx / zoomScale;
+                const dyUnscaled = dy / zoomScale;
                 
-                const isBarcode = activeResizeElement.classList.contains("barcode-container");
+                const dPctX = (dxUnscaled / unscaledCardWidth) * 100;
+                const dPctY = (dyUnscaled / unscaledCardHeight) * 100;
                 
                 if (isBarcode) {
-                    state.barcodeWidth = Math.max(10, Math.min(100 - state.barcodeX, dragStartWidth + dPctW));
-                    activeResizeElement.style.width = `${state.barcodeWidth}%`;
+                    const isQR = state.symbology.startsWith("QR_");
+                    
+                    if (isQR) {
+                        let delta = 0;
+                        if (dir.includes('e')) delta += dxUnscaled;
+                        if (dir.includes('w')) delta -= dxUnscaled;
+                        if (dir.includes('s')) delta += dyUnscaled;
+                        if (dir.includes('n')) delta -= dyUnscaled;
+                        
+                        let newSize = Math.max(20, Math.min(500, dragStartHeight + delta));
+                        state.qrSize = newSize;
+                        
+                        const sizeDiffPct = ((newSize - dragStartHeight) / unscaledCardWidth) * 100;
+                        const sizeDiffPctY = ((newSize - dragStartHeight) / unscaledCardHeight) * 100;
+                        
+                        if (dir.includes('w')) {
+                            state.barcodeX = Math.max(0, Math.min(100, dragStartPercentX + sizeDiffPct / 2));
+                        }
+                        if (dir.includes('e')) {
+                            state.barcodeX = Math.max(0, Math.min(100, dragStartPercentX + sizeDiffPct / 2));
+                        }
+                        if (dir.includes('n')) {
+                            state.barcodeY = Math.max(0, Math.min(100, dragStartPercentY + sizeDiffPctY / 2));
+                        }
+                        if (dir.includes('s')) {
+                            state.barcodeY = Math.max(0, Math.min(100, dragStartPercentY + sizeDiffPctY / 2));
+                        }
+                    } else {
+                        // Linear barcode
+                        if (dir.includes('w')) {
+                            const newX = Math.max(0, Math.min(dragStartPercentX + dragStartWidth - 10, dragStartPercentX + dPctX));
+                            state.barcodeWidth = Math.max(10, dragStartWidth - (newX - dragStartPercentX));
+                            state.barcodeX = newX;
+                        } else if (dir.includes('e')) {
+                            state.barcodeWidth = Math.max(10, Math.min(100 - state.barcodeX, dragStartWidth + dPctX));
+                        }
+                        
+                        if (dir.includes('n')) {
+                            const newY = Math.max(0, Math.min(dragStartPercentY + (dragStartHeight / unscaledCardHeight * 100) - 5, dragStartPercentY + dPctY));
+                            const deltaH = (newY - dragStartPercentY) / 100 * unscaledCardHeight;
+                            state.barHeight = Math.max(10, dragStartHeight - deltaH);
+                            state.barcodeY = newY;
+                        } else if (dir.includes('s')) {
+                            state.barHeight = Math.max(10, Math.min(300, dragStartHeight + dyUnscaled));
+                        }
+                    }
                 } else {
-                    const fieldId = activeResizeElement.getAttribute("data-id");
                     const field = state.textFields.find(f => f.id === fieldId);
                     if (field) {
-                        field.width = Math.max(10, Math.min(100 - field.x, dragStartWidth + dPctW));
-                        activeResizeElement.style.width = `${field.width}%`;
+                        if (dir.includes('w')) {
+                            const newX = Math.max(0, Math.min(dragStartPercentX + dragStartWidth - 10, dragStartPercentX + dPctX));
+                            field.width = Math.max(10, dragStartWidth - (newX - dragStartPercentX));
+                            field.x = newX;
+                        } else if (dir.includes('e')) {
+                            field.width = Math.max(10, Math.min(100 - field.x, dragStartWidth + dPctX));
+                        }
+                        
+                        if (dir.includes('n')) {
+                            const newY = Math.max(0, Math.min(dragStartPercentY + 5, dragStartPercentY + dPctY));
+                            field.y = newY;
+                            field.size = Math.max(8, Math.min(100, dragStartHeight - dyUnscaled));
+                        } else if (dir.includes('s')) {
+                            field.size = Math.max(8, Math.min(100, dragStartHeight + dyUnscaled));
+                        }
+                    } else {
+                        const imgField = state.imageFields.find(f => f.id === fieldId);
+                        if (imgField) {
+                            if (dir.includes('w')) {
+                                const newX = Math.max(0, Math.min(dragStartPercentX + dragStartWidth - 5, dragStartPercentX + dPctX));
+                                imgField.width = Math.max(5, dragStartWidth - (newX - dragStartPercentX));
+                                imgField.x = newX;
+                            } else if (dir.includes('e')) {
+                                imgField.width = Math.max(5, Math.min(100 - imgField.x, dragStartWidth + dPctX));
+                            }
+                            
+                            if (dir.includes('n')) {
+                                const newY = Math.max(0, Math.min(dragStartPercentY + dragStartHeight - 5, dragStartPercentY + dPctY));
+                                imgField.height = Math.max(5, dragStartHeight - (newY - dragStartPercentY));
+                                imgField.y = newY;
+                            } else if (dir.includes('s')) {
+                                imgField.height = Math.max(5, Math.min(100 - imgField.y, dragStartHeight + dPctY));
+                            }
+                        }
+                    }
+                }
+                
+                renderActivePreview();
+                if (isBarcode) {
+                    if (elements.barcodeOffsetX) elements.barcodeOffsetX.value = Math.round(state.barcodeX);
+                    if (elements.barcodeOffsetY) elements.barcodeOffsetY.value = Math.round(state.barcodeY);
+                    if (elements.barcodeBarHeight) elements.barcodeBarHeight.value = Math.round(state.barHeight);
+                    if (elements.qrcodeSize) elements.qrcodeSize.value = Math.round(state.qrSize);
+                } else {
+                    const field = state.textFields.find(f => f.id === fieldId);
+                    if (field) {
+                        const sizeInput = elements.dynamicFieldsList.querySelector(`.field-input-size[data-id="${fieldId}"]`);
+                        if (sizeInput) sizeInput.value = Math.round(field.size);
+                    } else {
+                        const imgField = state.imageFields.find(f => f.id === fieldId);
+                        if (imgField) {
+                            const wInput = elements.dynamicFieldsList.querySelector(`.field-input-width[data-id="${fieldId}"]`);
+                            const hInput = elements.dynamicFieldsList.querySelector(`.field-input-height[data-id="${fieldId}"]`);
+                            const xInput = elements.dynamicFieldsList.querySelector(`.field-input-x[data-id="${fieldId}"]`);
+                            const yInput = elements.dynamicFieldsList.querySelector(`.field-input-y[data-id="${fieldId}"]`);
+                            if (wInput) wInput.value = Math.round(imgField.width);
+                            if (hInput) hInput.value = Math.round(imgField.height);
+                            if (xInput) xInput.value = Math.round(imgField.x);
+                            if (yInput) yInput.value = Math.round(imgField.y);
+                        }
                     }
                 }
                 return;
@@ -1512,8 +1758,12 @@ document.addEventListener("DOMContentLoaded", () => {
                 const isBarcode = activeDragElement.classList.contains("barcode-container");
 
                 if (isBarcode) {
-                    state.barcodeX = Math.max(0, Math.min(100 - state.barcodeWidth, dragStartPercentX + dPctX));
-                    state.barcodeY = Math.max(0, Math.min(100 - 15, dragStartPercentY + dPctY));
+                    const isQR = state.symbology.startsWith("QR_");
+                    const widthLimit = isQR ? (state.qrSize / unscaledCardWidth * 100) : state.barcodeWidth;
+                    const heightLimit = isQR ? (state.qrSize / unscaledCardHeight * 100) : 15;
+                    
+                    state.barcodeX = Math.max(0, Math.min(100 - widthLimit, dragStartPercentX + dPctX));
+                    state.barcodeY = Math.max(0, Math.min(100 - heightLimit, dragStartPercentY + dPctY));
                     
                     activeDragElement.style.left = `${state.barcodeX}%`;
                     activeDragElement.style.top = `${state.barcodeY}%`;
@@ -1533,6 +1783,20 @@ document.addEventListener("DOMContentLoaded", () => {
                         
                         activeDragElement.style.left = `${field.x}%`;
                         activeDragElement.style.top = `${field.y}%`;
+                    } else {
+                        const imgField = state.imageFields.find(f => f.id === fieldId);
+                        if (imgField) {
+                            imgField.x = Math.max(0, Math.min(100 - imgField.width, dragStartPercentX + dPctX));
+                            imgField.y = Math.max(0, Math.min(100 - imgField.height, dragStartPercentY + dPctY));
+                            
+                            activeDragElement.style.left = `${imgField.x}%`;
+                            activeDragElement.style.top = `${imgField.y}%`;
+                            
+                            const xInput = elements.dynamicFieldsList.querySelector(`.field-input-x[data-id="${fieldId}"]`);
+                            const yInput = elements.dynamicFieldsList.querySelector(`.field-input-y[data-id="${fieldId}"]`);
+                            if (xInput) xInput.value = Math.round(imgField.x);
+                            if (yInput) yInput.value = Math.round(imgField.y);
+                        }
                     }
                 }
             }
@@ -1551,23 +1815,29 @@ document.addEventListener("DOMContentLoaded", () => {
         window.addEventListener("keydown", (e) => {
             if (!state.selectedElementId) return;
 
-            // Stop arrows moving layout if user is actively typing in inputs or text boxes
             const focused = document.activeElement;
             if (focused && (focused.tagName === "INPUT" || focused.tagName === "SELECT" || (focused.hasAttribute("contenteditable") && focused.getAttribute("contenteditable") === "true"))) {
                 return;
             }
 
             if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
-                e.preventDefault(); // Stop standard browser scrolling
+                e.preventDefault();
 
-                const step = e.shiftKey ? 5 : 1; // shift moves by 5%, regular by 1%
+                const step = e.shiftKey ? 5 : 1;
 
                 if (state.selectedElementId === "barcode") {
-                    if (e.key === "ArrowLeft") state.barcodeX = Math.max(0, state.barcodeX - step);
-                    if (e.key === "ArrowRight") state.barcodeX = Math.min(100 - state.barcodeWidth, state.barcodeX + step);
-                    if (e.key === "ArrowUp") state.barcodeY = Math.max(0, state.barcodeY - step);
-                    if (e.key === "ArrowDown") state.barcodeY = Math.min(100 - 15, state.barcodeY + step);
+                    const isQR = state.symbology.startsWith("QR_");
+                    const widthLimit = isQR ? (state.qrSize / (elements.labelCard.getBoundingClientRect().width / (state.zoom / 100)) * 100) : state.barcodeWidth;
+                    const heightLimit = isQR ? (state.qrSize / (elements.labelCard.getBoundingClientRect().height / (state.zoom / 100)) * 100) : 15;
 
+                    if (e.key === "ArrowLeft") state.barcodeX = Math.max(0, state.barcodeX - step);
+                    if (e.key === "ArrowRight") state.barcodeX = Math.min(100 - widthLimit, state.barcodeX + step);
+                    if (e.key === "ArrowUp") state.barcodeY = Math.max(0, state.barcodeY - step);
+                    if (e.key === "ArrowDown") state.barcodeY = Math.min(100 - heightLimit, state.barcodeY + step);
+
+                    if (elements.barcodeOffsetX) {
+                        elements.barcodeOffsetX.value = Math.round(state.barcodeX);
+                    }
                     if (elements.barcodeOffsetY) {
                         elements.barcodeOffsetY.value = Math.round(state.barcodeY);
                     }
@@ -1578,6 +1848,14 @@ document.addEventListener("DOMContentLoaded", () => {
                         if (e.key === "ArrowRight") field.x = Math.min(100 - field.width, field.x + step);
                         if (e.key === "ArrowUp") field.y = Math.max(0, field.y - step);
                         if (e.key === "ArrowDown") field.y = Math.min(100 - 5, field.y + step);
+                    } else {
+                        const imgField = state.imageFields.find(f => f.id === state.selectedElementId);
+                        if (imgField) {
+                            if (e.key === "ArrowLeft") imgField.x = Math.max(0, imgField.x - step);
+                            if (e.key === "ArrowRight") imgField.x = Math.min(100 - imgField.width, imgField.x + step);
+                            if (e.key === "ArrowUp") imgField.y = Math.max(0, imgField.y - step);
+                            if (e.key === "ArrowDown") imgField.y = Math.min(100 - imgField.height, imgField.y + step);
+                        }
                     }
                 }
 
@@ -1603,8 +1881,9 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         if (id === "barcode") {
-            // Collapse text fields in sidebar
+            // Collapse text fields and image fields in sidebar
             state.textFields.forEach(f => f.collapsed = true);
+            state.imageFields.forEach(f => f.collapsed = true);
             renderTextFieldsSidebar();
 
             // Locate Barcode Group in sidebar
@@ -1623,6 +1902,9 @@ document.addEventListener("DOMContentLoaded", () => {
         } else {
             // Expand ONLY the clicked dynamic field, collapse others
             state.textFields.forEach(f => {
+                f.collapsed = (f.id !== id);
+            });
+            state.imageFields.forEach(f => {
                 f.collapsed = (f.id !== id);
             });
             
@@ -1814,6 +2096,142 @@ document.addEventListener("DOMContentLoaded", () => {
             elements.dynamicFieldsList.appendChild(card);
         });
 
+        // Loop and render Image Fields
+        state.imageFields.forEach((field, index) => {
+            const card = document.createElement("div");
+            card.className = "dynamic-field-card";
+            
+            card.innerHTML = `
+                <div class="field-card-header" data-id="${field.id}">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" style="transform: ${field.collapsed ? 'rotate(-90deg)' : 'rotate(0deg)'}; transition: transform 0.15s ease;"><polyline points="6 9 12 15 18 9"/></svg>
+                        <span>${field.name}</span>
+                    </div>
+                    <div class="field-card-header-actions">
+                        <label class="switch" title="Show/Hide this image">
+                            <input type="checkbox" class="field-toggle-enable" data-id="${field.id}" ${field.enabled ? 'checked' : ''}>
+                            <span class="slider"></span>
+                        </label>
+                        <button class="btn-delete-field" data-id="${field.id}" title="Delete Image">
+                            &times;
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="field-card-body ${field.collapsed ? 'collapsed' : ''}">
+                    <div class="form-field">
+                        <label>Image Label Name</label>
+                        <input type="text" class="field-input-name" data-id="${field.id}" value="${field.name}">
+                    </div>
+
+                    <div class="field-thumbnail-container">
+                        <img src="${field.src}" class="field-thumbnail-preview" alt="Preview">
+                        <div class="field-thumbnail-info">
+                            <button type="button" class="btn btn-secondary btn-full btn-replace-image" data-id="${field.id}" style="font-size: 0.75rem; padding: 4px 8px; height: auto;">
+                                Replace Image
+                            </button>
+                            <input type="file" class="hidden-replace-file-input" data-id="${field.id}" accept="image/*" style="display: none;">
+                        </div>
+                    </div>
+                    
+                    <div class="form-row" style="margin-top: 10px;">
+                        <div class="form-field">
+                            <label>Width (%)</label>
+                            <input type="number" class="field-input-width" data-id="${field.id}" min="5" max="100" value="${Math.round(field.width)}">
+                        </div>
+                        <div class="form-field">
+                            <label>Height (%)</label>
+                            <input type="number" class="field-input-height" data-id="${field.id}" min="5" max="100" value="${Math.round(field.height)}">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-field">
+                            <label>Offset X (%)</label>
+                            <input type="number" class="field-input-x" data-id="${field.id}" min="0" max="100" value="${Math.round(field.x)}">
+                        </div>
+                        <div class="form-field">
+                            <label>Offset Y (%)</label>
+                            <input type="number" class="field-input-y" data-id="${field.id}" min="0" max="100" value="${Math.round(field.y)}">
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // Accordion Toggle
+            card.querySelector(".field-card-header").addEventListener("click", (e) => {
+                if (e.target.closest(".switch") || e.target.closest(".btn-delete-field")) return;
+                field.collapsed = !field.collapsed;
+                renderTextFieldsSidebar();
+            });
+
+            // Delete Event
+            card.querySelector(".btn-delete-field").addEventListener("click", () => {
+                state.imageFields = state.imageFields.filter(f => f.id !== field.id);
+                renderTextFieldsSidebar();
+                renderActivePreview();
+            });
+
+            // Toggle Enable Event
+            card.querySelector(".field-toggle-enable").addEventListener("change", (e) => {
+                field.enabled = e.target.checked;
+                renderActivePreview();
+            });
+
+            // Name Change Event
+            card.querySelector(".field-input-name").addEventListener("input", (e) => {
+                field.name = e.target.value;
+                clearTimeout(this.nameTimeout);
+                this.nameTimeout = setTimeout(() => {
+                    renderTextFieldsSidebar();
+                }, 750);
+            });
+
+            // Replace Image Button & File Input events
+            const replaceBtn = card.querySelector(".btn-replace-image");
+            const fileInput = card.querySelector(".hidden-replace-file-input");
+            if (replaceBtn && fileInput) {
+                replaceBtn.addEventListener("click", () => {
+                    fileInput.click();
+                });
+                fileInput.addEventListener("change", (evt) => {
+                    const file = evt.target.files[0];
+                    if (file) {
+                        const reader = new FileReader();
+                        reader.onload = function(event) {
+                            field.src = event.target.result;
+                            renderActivePreview();
+                            renderTextFieldsSidebar();
+                        };
+                        reader.readAsDataURL(file);
+                    }
+                });
+            }
+
+            // Sizing / Offsets Events
+            card.querySelector(".field-input-width").addEventListener("input", (e) => {
+                field.width = parseFloat(e.target.value) || 10;
+                renderActivePreview();
+            });
+
+            card.querySelector(".field-input-height").addEventListener("input", (e) => {
+                field.height = parseFloat(e.target.value) || 10;
+                renderActivePreview();
+            });
+
+            card.querySelector(".field-input-x").addEventListener("input", (e) => {
+                field.x = parseFloat(e.target.value) || 0;
+                renderActivePreview();
+            });
+
+            card.querySelector(".field-input-y").addEventListener("input", (e) => {
+                field.y = parseFloat(e.target.value) || 0;
+                renderActivePreview();
+            });
+
+            elements.dynamicFieldsList.appendChild(card);
+        });
+
         // Sync batch spreadsheet manual sidebar fields
         renderManualEntryFields();
     }
@@ -1911,15 +2329,19 @@ document.addEventListener("DOMContentLoaded", () => {
                 bContainer.style.transform = "none";
             }
 
-            // Clear any old resize handle
-            const oldHandle = bContainer.querySelector(".resize-handle");
-            if (oldHandle) oldHandle.remove();
+            // Clear any old resize handles
+            bContainer.querySelectorAll(".resize-handle").forEach(h => h.remove());
 
             if (state.selectedElementId === "barcode") {
                 bContainer.classList.add("selected");
-                const handle = document.createElement("div");
-                handle.className = "resize-handle";
-                bContainer.appendChild(handle);
+                const directions = ['n', 's', 'e', 'w', 'nw', 'ne', 'sw', 'se'];
+                directions.forEach(dir => {
+                    const handle = document.createElement("div");
+                    handle.className = `resize-handle handle-${dir}`;
+                    handle.setAttribute("data-direction", dir);
+                    handle.setAttribute("contenteditable", "false");
+                    bContainer.appendChild(handle);
+                });
             } else {
                 bContainer.classList.remove("selected");
             }
@@ -1960,13 +2382,17 @@ document.addEventListener("DOMContentLoaded", () => {
             div.style.fontWeight = field.weight;
             div.style.textAlign = field.align;
 
-            // Highlight and append resize handle if selected
+            // Highlight and append 8 resize handles if selected
             if (state.selectedElementId === field.id) {
                 div.classList.add("selected");
-                const handle = document.createElement("div");
-                handle.className = "resize-handle";
-                handle.setAttribute("contenteditable", "false");
-                div.appendChild(handle);
+                const directions = ['n', 's', 'e', 'w', 'nw', 'ne', 'sw', 'se'];
+                directions.forEach(dir => {
+                    const handle = document.createElement("div");
+                    handle.className = `resize-handle handle-${dir}`;
+                    handle.setAttribute("data-direction", dir);
+                    handle.setAttribute("contenteditable", "false");
+                    div.appendChild(handle);
+                });
             }
             
             // Append directly inside card
@@ -2013,6 +2439,68 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (state.workspaceMode === "batch" && state.selectedItemId > 0) {
                     updateActiveItemProperty(field.id, textVal);
                 }
+            });
+        });
+
+        // Render Image Fields absolutely on card
+        state.imageFields.forEach(imgField => {
+            if (!imgField.enabled) return;
+
+            const div = document.createElement("div");
+            div.className = "label-field image-field-container";
+            div.setAttribute("data-id", imgField.id);
+            
+            const img = document.createElement("img");
+            img.src = imgField.src;
+            img.style.width = "100%";
+            img.style.height = "100%";
+            img.style.objectFit = "contain";
+            img.style.display = "block";
+            img.setAttribute("contenteditable", "false");
+            
+            div.appendChild(img);
+            
+            // Apply absolute percentage style
+            div.style.left = `${imgField.x}%`;
+            div.style.top = `${imgField.y}%`;
+            div.style.width = `${imgField.width}%`;
+            div.style.height = `${imgField.height}%`;
+            
+            // Highlight and append 8 resize handles if selected
+            if (state.selectedElementId === imgField.id) {
+                div.classList.add("selected");
+                
+                const directions = ['n', 's', 'e', 'w', 'nw', 'ne', 'sw', 'se'];
+                directions.forEach(dir => {
+                    const handle = document.createElement("div");
+                    handle.className = `resize-handle handle-${dir}`;
+                    handle.setAttribute("data-direction", dir);
+                    handle.setAttribute("contenteditable", "false");
+                    div.appendChild(handle);
+                });
+            }
+            
+            elements.labelCard.appendChild(div);
+
+            // Double click to replace image
+            div.addEventListener("dblclick", (e) => {
+                const tempInput = document.createElement("input");
+                tempInput.type = "file";
+                tempInput.accept = "image/*";
+                tempInput.addEventListener("change", (evt) => {
+                    const file = evt.target.files[0];
+                    if (file) {
+                        const reader = new FileReader();
+                        reader.onload = function(event) {
+                            imgField.src = event.target.result;
+                            renderActivePreview();
+                            renderTextFieldsSidebar();
+                        };
+                        reader.readAsDataURL(file);
+                    }
+                });
+                tempInput.click();
+                e.stopPropagation();
             });
         });
 
@@ -2527,6 +3015,8 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         ];
 
+        state.imageFields = [];
+
         // Synchronize and re-render everything
         syncInputsFromState();
         renderTextFieldsSidebar();
@@ -2597,6 +3087,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
         // Apply text fields
         state.textFields = pkg.textFields || [];
+
+        // Apply image fields
+        state.imageFields = pkg.imageFields || [];
 
         // Apply printing settings
         if (pkg.printing) {
@@ -2677,7 +3170,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 gridMarginLeft: state.gridMarginLeft,
                 gridShowCutLines: state.gridShowCutLines
             },
-            batchItems: state.batchItems
+            batchItems: state.batchItems,
+            imageFields: state.imageFields
         };
 
         const jsonContent = JSON.stringify(designPackage, null, 2);
@@ -3209,6 +3703,22 @@ document.addEventListener("DOMContentLoaded", () => {
             f.style.width = `${field.width}%`;
             
             el.appendChild(f);
+        });
+
+        // Position each enabled image field absolutely
+        state.imageFields.forEach(imgField => {
+            if (!imgField.enabled) return;
+
+            const img = document.createElement("img");
+            img.src = imgField.src;
+            img.style.position = "absolute";
+            img.style.left = `${imgField.x}%`;
+            img.style.top = `${imgField.y}%`;
+            img.style.width = `${imgField.width}%`;
+            img.style.height = `${imgField.height}%`;
+            img.style.objectFit = "contain";
+            
+            el.appendChild(img);
         });
     }
 

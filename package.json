@@ -1,6 +1,6 @@
 {
   "name": "barcode-designer",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "description": "ScanForge - Free Premium Custom Barcode & QR Designer",
   "main": "main.js",
   "scripts": {
@@ -25,7 +25,8 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "ScanForge"
+      "shortcutName": "ScanForge",
+      "artifactName": "ScanForge-Setup.${ext}"
     },
     "fileAssociations": [
       {

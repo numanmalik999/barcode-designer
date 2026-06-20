@@ -1441,83 +1441,8 @@ document.addEventListener("DOMContentLoaded", () => {
     let dragStartHeight = 0;
 
     function setupDragAndDrop() {
-        // Double click to edit barcode value inline
-        const bContainer = document.getElementById("barcode-container-el");
-        if (bContainer) {
-            bContainer.addEventListener("dblclick", (e) => {
-                // Prevent duplicate overlays if already editing
-                if (bContainer.querySelector(".inline-barcode-editor")) return;
-                
-                let activeItem = null;
-                if (state.workspaceMode === "batch" && state.selectedItemId > 0) {
-                    activeItem = state.batchItems.find(i => i.id === state.selectedItemId);
-                }
-                const currentVal = (activeItem) ? activeItem.barcode : state.barcodeValue;
-                
-                const input = document.createElement("input");
-                input.type = "text";
-                input.className = "inline-barcode-editor";
-                input.value = currentVal;
-                
-                // Style input to overlay nicely
-                input.style.position = "absolute";
-                input.style.left = "50%";
-                input.style.top = "50%";
-                input.style.transform = "translate(-50%, -50%)";
-                input.style.width = "90%";
-                input.style.padding = "6px 10px";
-                input.style.fontSize = "0.9rem";
-                input.style.fontFamily = "var(--font-mono)";
-                input.style.border = "2px solid var(--accent-color)";
-                input.style.borderRadius = "6px";
-                input.style.backgroundColor = "var(--bg-secondary)";
-                input.style.color = "var(--text-primary)";
-                input.style.textAlign = "center";
-                input.style.zIndex = "200";
-                
-                bContainer.appendChild(input);
-                input.focus();
-                input.select();
-                
-                const saveValue = () => {
-                    const newVal = input.value.trim();
-                    if (newVal) {
-                        state.barcodeValue = newVal;
-                        if (elements.barcodeValueInput) {
-                            elements.barcodeValueInput.value = newVal;
-                        }
-                        if (state.workspaceMode === "batch" && state.selectedItemId > 0) {
-                            updateActiveItemProperty('barcode', newVal);
-                        }
-                    }
-                    input.remove();
-                    renderActivePreview();
-                };
-                
-                input.addEventListener("keydown", (evt) => {
-                    if (evt.key === "Enter") {
-                        saveValue();
-                    } else if (evt.key === "Escape") {
-                        input.remove();
-                        renderActivePreview();
-                    }
-                });
-                
-                input.addEventListener("blur", () => {
-                    saveValue();
-                });
-                
-                e.stopPropagation();
-            });
-        }
-
         // Event delegation on label card to listen to mousedown on fields/barcode/resize-handles
         elements.labelCard.addEventListener("mousedown", (e) => {
-            // If clicking inside the barcode inline editor input, do not drag
-            if (e.target.closest(".inline-barcode-editor")) {
-                return;
-            }
-
             // Check if user clicked a resize handle
             const resizeHandle = e.target.closest(".resize-handle");
             
@@ -1527,8 +1452,15 @@ document.addEventListener("DOMContentLoaded", () => {
                 const fieldId = isBarcode ? "barcode" : parentEl.getAttribute("data-id");
                 const direction = resizeHandle.getAttribute("data-direction");
 
+                state.selectedElementId = fieldId;
+                renderActivePreview();
+                syncSidebarSelection(fieldId);
+
+                // Find the newly rendered DOM element to avoid operating on orphaned elements
+                const activeEl = isBarcode ? document.getElementById("barcode-container-el") : elements.labelCard.querySelector(`.label-field[data-id="${fieldId}"]`);
+
                 activeResizeElement = {
-                    el: parentEl,
+                    el: activeEl || parentEl,
                     dir: direction,
                     isBarcode: isBarcode,
                     fieldId: fieldId
@@ -1559,10 +1491,6 @@ document.addEventListener("DOMContentLoaded", () => {
                     }
                 }
                 
-                state.selectedElementId = fieldId;
-                renderActivePreview();
-                syncSidebarSelection(fieldId);
-                
                 e.preventDefault();
                 e.stopPropagation();
                 return;
@@ -1589,7 +1517,10 @@ document.addEventListener("DOMContentLoaded", () => {
             renderActivePreview();
             syncSidebarSelection(fieldId);
 
-            activeDragElement = dragTarget;
+            // Re-find the active DOM element to avoid operating on orphaned elements
+            const activeEl = isBarcode ? document.getElementById("barcode-container-el") : elements.labelCard.querySelector(`.label-field[data-id="${fieldId}"]`);
+
+            activeDragElement = activeEl || dragTarget;
             dragStartMouseX = e.clientX;
             dragStartMouseY = e.clientY;
 
@@ -1870,6 +1801,31 @@ document.addEventListener("DOMContentLoaded", () => {
                 renderActivePreview();
             }
         });
+
+        // Click focuses corresponding sidebar inputs
+        elements.labelCard.addEventListener("click", (e) => {
+            if (e.target.closest(".resize-handle")) return;
+            const dragTarget = e.target.closest(".label-field, .barcode-container");
+            if (dragTarget) {
+                const isBarcode = dragTarget.classList.contains("barcode-container");
+                const fieldId = isBarcode ? "barcode" : dragTarget.getAttribute("data-id");
+                if (fieldId) {
+                    syncSidebarSelection(fieldId);
+                }
+            }
+        });
+
+        // Double click also focuses corresponding sidebar inputs
+        elements.labelCard.addEventListener("dblclick", (e) => {
+            const dragTarget = e.target.closest(".label-field, .barcode-container");
+            if (dragTarget) {
+                const isBarcode = dragTarget.classList.contains("barcode-container");
+                const fieldId = isBarcode ? "barcode" : dragTarget.getAttribute("data-id");
+                if (fieldId) {
+                    syncSidebarSelection(fieldId);
+                }
+            }
+        });
     }
 
     // Contextual Sidebar Focus Sync
@@ -1899,6 +1855,20 @@ document.addEventListener("DOMContentLoaded", () => {
                     barcodeGroup.style.boxShadow = "";
                 }, 800);
             }
+
+            // Focus barcode value input in sidebar
+            setTimeout(() => {
+                const isQR = state.symbology.startsWith("QR_");
+                if (isQR && state.symbology === "QR_DYNAMIC") {
+                    if (elements.qrDynamicTarget) {
+                        elements.qrDynamicTarget.focus();
+                        elements.qrDynamicTarget.select();
+                    }
+                } else if (elements.barcodeValueInput) {
+                    elements.barcodeValueInput.focus();
+                    elements.barcodeValueInput.select();
+                }
+            }, 100);
         } else {
             // Expand ONLY the clicked dynamic field, collapse others
             state.textFields.forEach(f => {
@@ -1924,7 +1894,20 @@ document.addEventListener("DOMContentLoaded", () => {
                         fullCard.style.boxShadow = "";
                     }, 800);
                 }
-            }, 50); // tiny delay to let DOM render complete
+
+                // Focus the text area (input) of this specific field in sidebar!
+                const textInput = elements.dynamicFieldsList.querySelector(`.field-input-content[data-id="${id}"]`);
+                if (textInput) {
+                    textInput.focus();
+                    textInput.select();
+                } else {
+                    const nameInput = elements.dynamicFieldsList.querySelector(`.field-input-name[data-id="${id}"]`);
+                    if (nameInput) {
+                        nameInput.focus();
+                        nameInput.select();
+                    }
+                }
+            }, 100);
         }
     }
 
@@ -2397,49 +2380,6 @@ document.addEventListener("DOMContentLoaded", () => {
             
             // Append directly inside card
             elements.labelCard.appendChild(div);
-
-            // Double click to edit inline
-            div.addEventListener("dblclick", () => {
-                div.setAttribute("contenteditable", "true");
-                div.focus();
-                // Select all text inside
-                document.execCommand('selectAll', false, null);
-            });
-
-            div.addEventListener("blur", () => {
-                div.setAttribute("contenteditable", "false");
-                // Ensure layout update and sync on blur
-                let textVal = div.innerText;
-                // If it ends with extra newline from contenteditable blur, remove it
-                if (textVal.endsWith("\n")) {
-                    textVal = textVal.slice(0, -1);
-                }
-                field.content = textVal;
-                
-                const sidebarInput = elements.dynamicFieldsList.querySelector(`.field-input-content[data-id="${field.id}"]`);
-                if (sidebarInput) sidebarInput.value = textVal;
-                
-                if (state.workspaceMode === "batch" && state.selectedItemId > 0) {
-                    updateActiveItemProperty(field.id, textVal);
-                }
-            });
-
-            // Bind inline live editing
-            div.addEventListener("input", (e) => {
-                let textVal = e.target.innerText;
-                if (textVal.endsWith("\n")) {
-                    textVal = textVal.slice(0, -1);
-                }
-                field.content = textVal;
-                
-                // Sync to sidebar input element
-                const sidebarInput = elements.dynamicFieldsList.querySelector(`.field-input-content[data-id="${field.id}"]`);
-                if (sidebarInput) sidebarInput.value = textVal;
-                
-                if (state.workspaceMode === "batch" && state.selectedItemId > 0) {
-                    updateActiveItemProperty(field.id, textVal);
-                }
-            });
         });
 
         // Render Image Fields absolutely on card
@@ -2481,27 +2421,6 @@ document.addEventListener("DOMContentLoaded", () => {
             }
             
             elements.labelCard.appendChild(div);
-
-            // Double click to replace image
-            div.addEventListener("dblclick", (e) => {
-                const tempInput = document.createElement("input");
-                tempInput.type = "file";
-                tempInput.accept = "image/*";
-                tempInput.addEventListener("change", (evt) => {
-                    const file = evt.target.files[0];
-                    if (file) {
-                        const reader = new FileReader();
-                        reader.onload = function(event) {
-                            imgField.src = event.target.result;
-                            renderActivePreview();
-                            renderTextFieldsSidebar();
-                        };
-                        reader.readAsDataURL(file);
-                    }
-                });
-                tempInput.click();
-                e.stopPropagation();
-            });
         });
 
         // Draw Barcode / QR Code inside card

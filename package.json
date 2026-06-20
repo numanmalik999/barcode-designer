@@ -1,12 +1,12 @@
 {
   "name": "barcode-designer",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "ScanForge - Free Premium Custom Barcode & QR Designer",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "ship": "node package-app.js",
-    "dist": "electron-builder --win"
+    "ship": "node update-version.js && node package-app.js",
+    "dist": "node update-version.js && electron-builder --win"
   },
   "devDependencies": {
     "electron": "^31.0.0",

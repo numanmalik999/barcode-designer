@@ -78,7 +78,7 @@
                         <rect x="20" y="4" width="2" height="16" fill="currentColor" />
                     </svg>
                 </div>
-                <h1>ScanForge <span class="badge">v1.6.0</span></h1>
+                <h1>ScanForge <span class="badge">v1.8.0</span></h1>
             </div>
 
             <!-- Modular Workspace Mode selector -->
@@ -99,6 +99,19 @@
             </div>
 
             <div class="header-actions">
+                <!-- Save Design Button (Ctrl+S) -->
+                <button id="header-btn-save" class="btn btn-primary" title="Save Design Locally & Download .sfd (Ctrl+S)"
+                    style="font-size: 0.85rem; padding: 6px 12px; height: 36px; gap: 6px;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        style="vertical-align: middle;">
+                        <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                        <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                        <polyline points="7 3 7 8 15 8"></polyline>
+                    </svg>
+                    <span>Save</span>
+                    <span style="font-size: 0.68rem; opacity: 0.85; background: rgba(255,255,255,0.22); padding: 1px 5px; border-radius: 4px; font-weight: 600;">Ctrl+S</span>
+                </button>
+
                 <!-- New Design Button -->
                 <button id="header-btn-new" class="btn btn-secondary" title="Start a New Design"
                     style="font-size: 0.85rem; padding: 6px 12px; height: 36px; gap: 6px;">
@@ -661,6 +674,15 @@
 
                 <!-- TAB: PRINTER SETUP -->
                 <div class="tab-content hidden" id="tab-printing">
+                    <!-- Live Print Job Summary Card -->
+                    <div class="print-summary-card" style="background: rgba(var(--accent-rgb), 0.08); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between;">
+                        <div>
+                            <div style="font-size: 0.72rem; text-transform: uppercase; color: var(--text-secondary); font-weight: 600; letter-spacing: 0.5px;">Stickers to Print</div>
+                            <div id="print-tab-stickers-count" style="font-size: 1.15rem; font-weight: 700; color: var(--accent-color); font-family: var(--font-heading);">1 Sticker</div>
+                        </div>
+                        <div id="print-tab-mode-info" style="font-size: 0.78rem; color: var(--text-secondary); text-align: right; max-width: 140px;">Roll (1 label/page)</div>
+                    </div>
+
                     <div class="control-group">
                         <h3>Printer Output Mode</h3>
                         <div class="form-field">
@@ -890,9 +912,19 @@
                         <button id="btn-zoom-fit" class="btn btn-secondary" title="Fit Screen">Fit Screen</button>
                     </div>
 
-                    <!-- Direct Single Print Trigger -->
-                    <div class="direct-print-actions">
-                        <button id="btn-print-single" class="btn btn-primary">
+                    <!-- Direct Single Print Trigger & Sticker Quantity Controls -->
+                    <div class="direct-print-actions" style="display: flex; align-items: center; gap: 8px;">
+                        <div class="print-quantity-stepper" title="Number of stickers to print"
+                            style="display: flex; align-items: center; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 8px; padding: 2px 6px; gap: 5px; height: 36px;">
+                            <span style="font-size: 0.78rem; color: var(--text-secondary); font-weight: 600; padding-left: 2px;">Stickers:</span>
+                            <button id="btn-qty-minus" type="button" class="btn btn-secondary icon-only" title="Decrease stickers"
+                                style="width: 22px; height: 22px; min-width: 22px; padding: 0; font-size: 13px; font-weight: 700; line-height: 1; border-radius: 4px;">-</button>
+                            <input type="number" id="single-print-qty" min="1" max="5000" value="1" title="Number of stickers to print"
+                                style="width: 44px; height: 24px; text-align: center; font-weight: 700; font-size: 0.88rem; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 4px; color: var(--text-primary); padding: 0;">
+                            <button id="btn-qty-plus" type="button" class="btn btn-secondary icon-only" title="Increase stickers"
+                                style="width: 22px; height: 22px; min-width: 22px; padding: 0; font-size: 13px; font-weight: 700; line-height: 1; border-radius: 4px;">+</button>
+                        </div>
+                        <button id="btn-print-single" class="btn btn-primary" style="height: 36px; padding: 6px 14px; gap: 6px;">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <polyline points="6 9 6 2 18 2 18 9"></polyline>
@@ -900,7 +932,7 @@
                                 </path>
                                 <rect x="6" y="14" width="12" height="8"></rect>
                             </svg>
-                            <span>Print This Label</span>
+                            <span id="btn-print-single-text">Print 1 Sticker</span>
                         </button>
                     </div>
                 </div>
@@ -942,7 +974,7 @@
                         id="panel-toggle-icon">
                         <polyline points="18 15 12 9 6 15"></polyline>
                     </svg>
-                    <h2>Batch Spreadsheet Matrix (<span id="batch-count">1</span> Items loaded)</h2>
+                    <h2>Batch Spreadsheet Matrix (<span id="batch-count">1</span> Items | <strong id="batch-stickers-count" style="color: var(--accent-color);">1</strong> Stickers to Print)</h2>
                 </div>
                 <div class="panel-actions">
                     <!-- Custom Sequence Generator -->
@@ -967,7 +999,7 @@
                             <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2 2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
                             <rect x="6" y="14" width="12" height="8" />
                         </svg>
-                        <span>Print Batch</span>
+                        <span id="btn-print-batch-text">Print Batch (1 Sticker)</span>
                     </button>
                 </div>
             </div>

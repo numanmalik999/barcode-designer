@@ -255,12 +255,14 @@ document.addEventListener("DOMContentLoaded", () => {
         
         // Label dimensions
         unit: "mm",
+        preset: "70x30",
         width: 70.0,
         height: 30.0,
         padding: 12, // pixels
         radius: 4,  // pixels
         labelBg: "#ffffff",
         borderStyle: "solid", // solid, dashed, none
+        singlePrintQty: 1,
         
         // Barcode Parameters
         barcodeValue: "BF-987654",
@@ -438,6 +440,15 @@ document.addEventListener("DOMContentLoaded", () => {
         btnZoomOut: document.getElementById("btn-zoom-out"),
         btnZoomFit: document.getElementById("btn-zoom-fit"),
         btnPrintSingle: document.getElementById("btn-print-single"),
+        singlePrintQty: document.getElementById("single-print-qty"),
+        btnQtyMinus: document.getElementById("btn-qty-minus"),
+        btnQtyPlus: document.getElementById("btn-qty-plus"),
+        btnPrintSingleText: document.getElementById("btn-print-single-text"),
+        headerBtnSave: document.getElementById("header-btn-save"),
+        batchStickersCount: document.getElementById("batch-stickers-count"),
+        btnPrintBatchText: document.getElementById("btn-print-batch-text"),
+        printTabStickersCount: document.getElementById("print-tab-stickers-count"),
+        printTabModeInfo: document.getElementById("print-tab-mode-info"),
 
         // Bottom Spreadsheet Panel elements
         bottomPanel: document.getElementById("bottom-panel"),
@@ -592,11 +603,26 @@ document.addEventListener("DOMContentLoaded", () => {
 
         console.log("ScanForge: Initializing application controller...");
         setupEventListeners();
+
+        // Restore previously saved design and custom sizing from localStorage if available
+        const savedDesign = localStorage.getItem("scanforge_active_design");
+        if (savedDesign) {
+            try {
+                const parsed = JSON.parse(savedDesign);
+                if (parsed && parsed.format === "ScanForgeDesign") {
+                    importDesignPackage(parsed, false);
+                }
+            } catch (err) {
+                console.warn("ScanForge: Could not restore saved active design:", err);
+            }
+        }
+
         syncInputsFromState();
         setupDragAndDrop();
         renderTextFieldsSidebar();
         renderActivePreview();
         updateBatchTable();
+        updatePrintStickersCountDisplay();
         syncAuthUI();
         
         // Select first item
@@ -964,19 +990,48 @@ document.addEventListener("DOMContentLoaded", () => {
         // Dimensions inputs
         bindInput(elements.labelUnit, 'unit', 'string', () => {
             adjustDimensionsForUnitChange();
+            updatePresetUIFromDimensions();
             renderActivePreview();
+            updatePrintStickersCountDisplay();
+            autoSaveActiveDesign();
         });
-        bindInput(elements.labelWidth, 'width', 'number', renderActivePreview);
-        bindInput(elements.labelHeight, 'height', 'number', renderActivePreview);
-        bindInput(elements.labelPadding, 'padding', 'number', renderActivePreview);
-        bindInput(elements.labelRadius, 'radius', 'number', renderActivePreview);
-        bindInput(elements.cardBorderShow, 'borderStyle', 'string', renderActivePreview);
-        bindInputHexColor(elements.cardBg, elements.cardBgHex, 'labelBg', renderActivePreview);
+        bindInput(elements.labelWidth, 'width', 'number', () => {
+            updatePresetUIFromDimensions();
+            renderActivePreview();
+            updatePrintStickersCountDisplay();
+            autoSaveActiveDesign();
+        });
+        bindInput(elements.labelHeight, 'height', 'number', () => {
+            updatePresetUIFromDimensions();
+            renderActivePreview();
+            updatePrintStickersCountDisplay();
+            autoSaveActiveDesign();
+        });
+        bindInput(elements.labelPadding, 'padding', 'number', () => {
+            renderActivePreview();
+            autoSaveActiveDesign();
+        });
+        bindInput(elements.labelRadius, 'radius', 'number', () => {
+            renderActivePreview();
+            autoSaveActiveDesign();
+        });
+        bindInput(elements.cardBorderShow, 'borderStyle', 'string', () => {
+            renderActivePreview();
+            autoSaveActiveDesign();
+        });
+        bindInputHexColor(elements.cardBg, elements.cardBgHex, 'labelBg', () => {
+            renderActivePreview();
+            autoSaveActiveDesign();
+        });
 
         // Label Dimension presets handler
         elements.labelPreset.addEventListener("change", (e) => {
             const preset = e.target.value;
-            if (preset === "custom") return;
+            state.preset = preset;
+            if (preset === "custom") {
+                autoSaveActiveDesign();
+                return;
+            }
             
             const [w, h, unit] = parsePreset(preset);
             state.unit = unit;
@@ -988,13 +1043,61 @@ document.addEventListener("DOMContentLoaded", () => {
             elements.labelHeight.value = h;
             
             renderActivePreview();
+            updatePrintStickersCountDisplay();
+            autoSaveActiveDesign();
         });
+
+        // Single Print Quantity Stepper and Input
+        if (elements.singlePrintQty) {
+            elements.singlePrintQty.addEventListener("input", () => {
+                const qty = Math.max(1, parseInt(elements.singlePrintQty.value) || 1);
+                state.singlePrintQty = qty;
+                updatePrintStickersCountDisplay();
+                autoSaveActiveDesign();
+            });
+            elements.singlePrintQty.addEventListener("change", () => {
+                const qty = Math.max(1, parseInt(elements.singlePrintQty.value) || 1);
+                elements.singlePrintQty.value = qty;
+                state.singlePrintQty = qty;
+                updatePrintStickersCountDisplay();
+                autoSaveActiveDesign();
+            });
+        }
+        if (elements.btnQtyMinus) {
+            elements.btnQtyMinus.addEventListener("click", () => {
+                const curr = Math.max(1, parseInt(elements.singlePrintQty.value) || 1);
+                const nextVal = Math.max(1, curr - 1);
+                elements.singlePrintQty.value = nextVal;
+                state.singlePrintQty = nextVal;
+                updatePrintStickersCountDisplay();
+                autoSaveActiveDesign();
+            });
+        }
+        if (elements.btnQtyPlus) {
+            elements.btnQtyPlus.addEventListener("click", () => {
+                const curr = Math.max(1, parseInt(elements.singlePrintQty.value) || 1);
+                const nextVal = curr + 1;
+                elements.singlePrintQty.value = nextVal;
+                state.singlePrintQty = nextVal;
+                updatePrintStickersCountDisplay();
+                autoSaveActiveDesign();
+            });
+        }
+
+        // Header Save Button
+        if (elements.headerBtnSave) {
+            elements.headerBtnSave.addEventListener("click", () => {
+                saveDesignWithFeedback();
+            });
+        }
 
         // Printer inputs
         elements.printMode.addEventListener("change", (e) => {
             state.printMode = e.target.value;
             elements.printRollSettings.classList.toggle("hidden", state.printMode !== "roll");
             elements.printGridSettings.classList.toggle("hidden", state.printMode !== "grid");
+            updatePrintStickersCountDisplay();
+            autoSaveActiveDesign();
         });
 
         bindInput(elements.gridCols, 'gridCols', 'number');
@@ -1764,8 +1867,15 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         });
 
-        // Keyboard Arrow Keys Shifting nudge
+        // Keyboard Shortcuts & Arrow Keys Shifting nudge
         window.addEventListener("keydown", (e) => {
+            // Save Design Shortcut (Ctrl+S / Cmd+S)
+            if ((e.ctrlKey || e.metaKey) && (e.key === "s" || e.key === "S")) {
+                e.preventDefault();
+                saveDesignWithFeedback();
+                return;
+            }
+
             if (!state.selectedElementId) return;
 
             const focused = document.activeElement;
@@ -2626,8 +2736,9 @@ document.addEventListener("DOMContentLoaded", () => {
         
         let headersHTML = `
             <th width="40"><input type="checkbox" id="check-all-rows" checked></th>
-            <th width="50">ID</th>
+            <th width="45">ID</th>
             <th>Barcode Data</th>
+            <th width="80">Copies</th>
         `;
 
         // Add headers dynamically for each enabled custom field
@@ -2644,11 +2755,13 @@ document.addEventListener("DOMContentLoaded", () => {
         // Check All listener re-bind
         const chkAll = document.getElementById("check-all-rows");
         if (chkAll) {
-            chkAll.checked = state.batchItems.every(i => i.checked);
+            chkAll.checked = state.batchItems.length > 0 && state.batchItems.every(i => i.checked);
             chkAll.addEventListener("change", (e) => {
                 const isChecked = e.target.checked;
                 state.batchItems.forEach(item => item.checked = isChecked);
                 updateBatchTable();
+                updatePrintStickersCountDisplay();
+                autoSaveActiveDesign();
             });
         }
 
@@ -2657,9 +2770,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (state.batchItems.length === 0) {
             const row = document.createElement("tr");
-            const colspanCount = 4 + state.textFields.filter(f => f.enabled).length;
+            const colspanCount = 5 + state.textFields.filter(f => f.enabled).length;
             row.innerHTML = `<td colspan="${colspanCount}" style="text-align: center; color: var(--text-secondary); padding: 24px;">No items loaded. Use quick inserter or Import a CSV file.</td>`;
             elements.batchTableBody.appendChild(row);
+            updatePrintStickersCountDisplay();
             return;
         }
 
@@ -2670,10 +2784,14 @@ document.addEventListener("DOMContentLoaded", () => {
                 row.classList.add("selected");
             }
 
+            const qty = item.qty !== undefined ? item.qty : 1;
+            item.qty = qty;
+
             let rowHTML = `
                 <td><input type="checkbox" class="row-checkbox" data-id="${item.id}" ${item.checked ? 'checked' : ''}></td>
                 <td>${item.id}</td>
                 <td><input type="text" class="row-edit-input" data-field="barcode" data-id="${item.id}" value="${item.barcode}"></td>
+                <td><input type="number" class="row-edit-input row-qty-input" data-field="qty" data-id="${item.id}" min="1" max="999" value="${qty}"></td>
             `;
 
             // Dynamic field cells
@@ -2716,6 +2834,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 const allChecked = state.batchItems.every(i => i.checked);
                 const mainChk = document.getElementById("check-all-rows");
                 if (mainChk) mainChk.checked = allChecked;
+                updatePrintStickersCountDisplay();
+                autoSaveActiveDesign();
             });
         });
 
@@ -2735,6 +2855,9 @@ document.addEventListener("DOMContentLoaded", () => {
                             elements.barcodeValueInput.value = val;
                             debouncedRender();
                         }
+                    } else if (fieldId === 'qty') {
+                        item.qty = Math.max(1, parseInt(val) || 1);
+                        updatePrintStickersCountDisplay();
                     } else {
                         if (!item.overrides) item.overrides = {};
                         item.overrides[fieldId] = val;
@@ -2749,6 +2872,7 @@ document.addEventListener("DOMContentLoaded", () => {
                             debouncedRender();
                         }
                     }
+                    autoSaveActiveDesign();
                 }
             });
         });
@@ -2758,8 +2882,12 @@ document.addEventListener("DOMContentLoaded", () => {
             btn.addEventListener("click", (e) => {
                 const id = parseInt(btn.getAttribute("data-id"));
                 deleteBatchItem(id);
+                updatePrintStickersCountDisplay();
+                autoSaveActiveDesign();
             });
         });
+
+        updatePrintStickersCountDisplay();
     }
 
     function selectBatchItem(id) {
@@ -2902,6 +3030,10 @@ document.addEventListener("DOMContentLoaded", () => {
         state.unit = elements.newUnit.value;
         state.width = parseFloat(elements.newWidth.value) || 70.0;
         state.height = parseFloat(elements.newHeight.value) || 30.0;
+        state.preset = elements.newPreset ? elements.newPreset.value : "custom";
+        if (state.preset === "custom") {
+            state.preset = detectMatchingPreset(state.width, state.height, state.unit);
+        }
         state.radius = parseFloat(elements.newRadius.value) || 4;
         state.padding = 12; // Reset standard padding
         state.labelBg = "#ffffff"; // Reset standard bg
@@ -2963,6 +3095,9 @@ document.addEventListener("DOMContentLoaded", () => {
         renderTextFieldsSidebar();
         renderActivePreview();
         updateBatchTable();
+        updatePresetUIFromDimensions();
+        updatePrintStickersCountDisplay();
+        autoSaveActiveDesign();
         
         setTimeout(fitCanvasToScreen, 150);
     }
@@ -2977,7 +3112,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 try {
                     const parsed = JSON.parse(text);
                     if (parsed.format === "ScanForgeDesign") {
-                        importDesignPackage(parsed);
+                        importDesignPackage(parsed, true);
                     } else {
                         alert("Invalid design package format.");
                     }
@@ -2996,9 +3131,9 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    function importDesignPackage(pkg) {
+    function importDesignPackage(pkg, showAlert = true) {
         if (!pkg.layout || !pkg.barcode || !pkg.textFields) {
-            alert("Incomplete design package data.");
+            if (showAlert) alert("Incomplete design package data.");
             return;
         }
 
@@ -3006,6 +3141,7 @@ document.addEventListener("DOMContentLoaded", () => {
         state.unit = pkg.layout.unit || "mm";
         state.width = pkg.layout.width || 70.0;
         state.height = pkg.layout.height || 30.0;
+        state.preset = pkg.layout.preset || detectMatchingPreset(state.width, state.height, state.unit);
         state.padding = pkg.layout.padding !== undefined ? pkg.layout.padding : 12;
         state.radius = pkg.layout.radius !== undefined ? pkg.layout.radius : 4;
         state.labelBg = pkg.layout.labelBg || "#ffffff";
@@ -3035,6 +3171,10 @@ document.addEventListener("DOMContentLoaded", () => {
         // Apply printing settings
         if (pkg.printing) {
             state.printMode = pkg.printing.printMode || "roll";
+            if (pkg.printing.singlePrintQty !== undefined) {
+                state.singlePrintQty = Math.max(1, parseInt(pkg.printing.singlePrintQty) || 1);
+                if (elements.singlePrintQty) elements.singlePrintQty.value = state.singlePrintQty;
+            }
             state.gridCols = pkg.printing.gridCols !== undefined ? pkg.printing.gridCols : 3;
             state.gridRows = pkg.printing.gridRows !== undefined ? pkg.printing.gridRows : 7;
             state.gridGapX = pkg.printing.gridGapX !== undefined ? pkg.printing.gridGapX : 2;
@@ -3051,6 +3191,8 @@ document.addEventListener("DOMContentLoaded", () => {
         syncInputsFromState();
         renderTextFieldsSidebar();
         renderActivePreview();
+        updatePresetUIFromDimensions();
+        updatePrintStickersCountDisplay();
         
         if (state.batchItems.length > 0) {
             state.workspaceMode = "batch";
@@ -3069,52 +3211,16 @@ document.addEventListener("DOMContentLoaded", () => {
             renderActivePreview();
         }
 
+        autoSaveActiveDesign();
+        if (showAlert) {
+            showToast("Design package loaded successfully!", "success");
+        }
+
         setTimeout(fitCanvasToScreen, 150);
     }
 
     function exportDesignPackage() {
-        const designPackage = {
-            format: "ScanForgeDesign",
-            version: "1.2",
-            layout: {
-                unit: state.unit,
-                width: state.width,
-                height: state.height,
-                padding: state.padding,
-                radius: state.radius,
-                labelBg: state.labelBg,
-                borderStyle: state.borderStyle
-            },
-            barcode: {
-                symbology: state.symbology,
-                codeCategory: state.codeCategory,
-                barWidth: state.barWidth,
-                barHeight: state.barHeight,
-                qrSize: state.qrSize,
-                showText: state.showText,
-                textSize: state.textSize,
-                barcodeColor: state.barcodeColor,
-                barcodeBg: state.barcodeBg,
-                barcodeX: state.barcodeX,
-                barcodeY: state.barcodeY,
-                barcodeWidth: state.barcodeWidth,
-                barcodeValue: state.barcodeValue
-            },
-            textFields: state.textFields,
-            printing: {
-                printMode: state.printMode,
-                gridCols: state.gridCols,
-                gridRows: state.gridRows,
-                gridGapX: state.gridGapX,
-                gridGapY: state.gridGapY,
-                gridMarginTop: state.gridMarginTop,
-                gridMarginLeft: state.gridMarginLeft,
-                gridShowCutLines: state.gridShowCutLines
-            },
-            batchItems: state.batchItems,
-            imageFields: state.imageFields
-        };
-
+        const designPackage = serializeCurrentDesign();
         const jsonContent = JSON.stringify(designPackage, null, 2);
         const blob = new Blob([jsonContent], { type: "application/json;charset=utf-8;" });
         const url = URL.createObjectURL(blob);
@@ -3314,117 +3420,30 @@ document.addEventListener("DOMContentLoaded", () => {
         const labelWidthMM = state.unit === "in" ? state.width * 25.4 : state.width;
         const labelHeightMM = state.unit === "in" ? state.height * 25.4 : state.height;
 
-        const printStyleEl = document.createElement("style");
-        printStyleEl.id = "dynamic-print-styles";
-        
-        // Single roll format
-        const dynamicStyles = `
-            @media print {
-                @page {
-                    size: ${labelWidthMM}mm ${labelHeightMM}mm;
-                    margin: 0;
-                }
-                #print-output-container {
-                    width: ${labelWidthMM}mm;
-                    height: auto;
-                    display: block !important;
-                }
-                .print-label {
-                    width: ${labelWidthMM}mm;
-                    height: ${labelHeightMM}mm;
-                    padding: ${state.padding}px;
-                    border: none !important;
-                    box-sizing: border-box;
-                }
-            }
-        `;
-        printStyleEl.textContent = dynamicStyles;
-        document.head.appendChild(printStyleEl);
-
-        // Dummy item for printing markup
-        const dummyItem = {
-            id: 9999,
-            barcode: state.barcodeValue,
-            overrides: {}
-        };
-        
-        state.textFields.forEach(field => {
-            dummyItem.overrides[field.id] = field.content;
-        });
-
-        const labelDiv = createPrintLabelMarkup(dummyItem);
-        elements.printOutputContainer.appendChild(labelDiv);
-
-        setTimeout(() => {
-            const isQR = state.symbology.startsWith("QR_");
-            if (isQR) {
-                QRCode.toDataURL(state.barcodeValue, {
-                    width: state.qrSize * 2,
-                    margin: 0,
-                    color: {
-                        dark: state.barcodeColor,
-                        light: "#ffffff"
-                    }
-                })
-                .then(url => {
-                    const printImg = document.getElementById("print-barcode-9999");
-                    if (printImg) printImg.src = url;
-                    setTimeout(() => {
-                        executePrint();
-                    }, 50);
-                })
-                .catch(e => {
-                    console.error("Single QR print generation failure", e);
-                    executePrint();
-                });
-            } else {
-                try {
-                    JsBarcode("#print-barcode-9999", state.barcodeValue, {
-                        format: state.symbology,
-                        width: state.barWidth,
-                        height: state.barHeight,
-                        displayValue: state.showText,
-                        fontSize: state.textSize,
-                        font: "monospace",
-                        lineColor: state.barcodeColor,
-                        background: "#ffffff",
-                        margin: 0
-                    });
-                } catch (e) {
-                    console.error("Single barcode print generation failure", e);
-                }
-                executePrint();
-            }
-        }, 150);
-    }
-
-    // ==========================================================================
-    // ADVANCED BATCH PRINT ENGINE
-    // ==========================================================================
-
-    function prepareAndPrintBatch() {
-        const printItems = state.batchItems.filter(i => i.checked);
-
-        if (printItems.length === 0) {
-            alert("No labels selected for printing. Check rows in the spreadsheet matrix.");
-            return;
-        }
-
-        elements.printOutputContainer.innerHTML = "";
-        
-        const oldStyle = document.getElementById("dynamic-print-styles");
-        if (oldStyle) oldStyle.remove();
-
-        const labelWidthMM = state.unit === "in" ? state.width * 25.4 : state.width;
-        const labelHeightMM = state.unit === "in" ? state.height * 25.4 : state.height;
+        const qty = Math.max(1, parseInt(state.singlePrintQty || (elements.singlePrintQty ? elements.singlePrintQty.value : 1)) || 1);
 
         const printStyleEl = document.createElement("style");
         printStyleEl.id = "dynamic-print-styles";
         
         let dynamicStyles = "";
 
+        // Build array of copies for the requested quantity
+        const dummyItems = [];
+        for (let i = 0; i < qty; i++) {
+            const it = {
+                id: 9900 + i,
+                printUid: `single-${i}`,
+                barcode: state.barcodeValue,
+                overrides: {}
+            };
+            state.textFields.forEach(field => {
+                it.overrides[field.id] = field.content;
+            });
+            dummyItems.push(it);
+        }
+
         if (state.printMode === "roll") {
-            // SINGLE ROLL PRINTING STYLE SETUP
+            // Single roll format for the requested number of stickers
             dynamicStyles = `
                 @media print {
                     @page {
@@ -3442,22 +3461,25 @@ document.addEventListener("DOMContentLoaded", () => {
                         padding: ${state.padding}px;
                         border: none !important;
                         box-sizing: border-box;
+                        page-break-after: always;
+                        break-after: page;
+                    }
+                    .print-label:last-child {
+                        page-break-after: auto;
+                        break-after: auto;
                     }
                 }
             `;
-            
-            printItems.forEach(item => {
-                const labelDiv = createPrintLabelMarkup(item);
+            dummyItems.forEach(item => {
+                const labelDiv = createPrintLabelMarkup(item, item.printUid);
                 elements.printOutputContainer.appendChild(labelDiv);
             });
-            
         } else {
-            // MULTI-LABEL GRID SHEET STYLE SETUP (A4 template bounds)
+            // Multi-label Grid Sheet format for single barcode repeated qty times
             const sheetWidthMM = 210;
             const sheetHeightMM = 297;
-            
             const labelsPerPage = state.gridCols * state.gridRows;
-            const totalPages = Math.ceil(printItems.length / labelsPerPage);
+            const totalPages = Math.ceil(dummyItems.length / labelsPerPage);
 
             dynamicStyles = `
                 @media print {
@@ -3507,9 +3529,197 @@ document.addEventListener("DOMContentLoaded", () => {
                         cellDiv.classList.add("grid-cut-borders");
                     }
                     
-                    if (itemIndex < printItems.length) {
-                        const item = printItems[itemIndex];
-                        populateLabelCell(cellDiv, item);
+                    if (itemIndex < dummyItems.length) {
+                        const item = dummyItems[itemIndex];
+                        populateLabelCell(cellDiv, item, item.printUid);
+                        itemIndex++;
+                    } else {
+                        cellDiv.style.opacity = "0";
+                    }
+                    sheetDiv.appendChild(cellDiv);
+                }
+                elements.printOutputContainer.appendChild(sheetDiv);
+            }
+        }
+
+        printStyleEl.textContent = dynamicStyles;
+        document.head.appendChild(printStyleEl);
+
+        setTimeout(() => {
+            const isQR = state.symbology.startsWith("QR_");
+            if (isQR) {
+                const qrPromises = dummyItems.map(item => {
+                    return QRCode.toDataURL(state.barcodeValue, {
+                        width: state.qrSize * 2,
+                        margin: 0,
+                        color: {
+                            dark: state.barcodeColor,
+                            light: "#ffffff"
+                        }
+                    }).then(url => {
+                        const printImg = document.getElementById(`print-barcode-${item.printUid}`);
+                        if (printImg) printImg.src = url;
+                    });
+                });
+                Promise.all(qrPromises).then(() => {
+                    setTimeout(executePrint, 50);
+                }).catch(e => {
+                    console.error("Single QR print generation failure", e);
+                    executePrint();
+                });
+            } else {
+                dummyItems.forEach(item => {
+                    try {
+                        JsBarcode(`#print-barcode-${item.printUid}`, state.barcodeValue, {
+                            format: state.symbology,
+                            width: state.barWidth,
+                            height: state.barHeight,
+                            displayValue: state.showText,
+                            fontSize: state.textSize,
+                            font: "monospace",
+                            lineColor: state.barcodeColor,
+                            background: "#ffffff",
+                            margin: 0
+                        });
+                    } catch (e) {
+                        console.error("Single barcode print generation failure", e);
+                    }
+                });
+                executePrint();
+            }
+        }, 150);
+    }
+
+    // ==========================================================================
+    // ADVANCED BATCH PRINT ENGINE
+    // ==========================================================================
+
+    function prepareAndPrintBatch() {
+        const printItems = state.batchItems.filter(i => i.checked);
+
+        if (printItems.length === 0) {
+            alert("No labels selected for printing. Check rows in the spreadsheet matrix.");
+            return;
+        }
+
+        elements.printOutputContainer.innerHTML = "";
+        
+        const oldStyle = document.getElementById("dynamic-print-styles");
+        if (oldStyle) oldStyle.remove();
+
+        const labelWidthMM = state.unit === "in" ? state.width * 25.4 : state.width;
+        const labelHeightMM = state.unit === "in" ? state.height * 25.4 : state.height;
+
+        const printStyleEl = document.createElement("style");
+        printStyleEl.id = "dynamic-print-styles";
+        
+        let dynamicStyles = "";
+
+        // Expand print items based on their individual copies (qty)
+        const expandedItems = [];
+        printItems.forEach(item => {
+            const count = Math.max(1, parseInt(item.qty) || 1);
+            for (let c = 0; c < count; c++) {
+                expandedItems.push({
+                    ...item,
+                    printUid: `batch-${item.id}-${c}`
+                });
+            }
+        });
+
+        if (state.printMode === "roll") {
+            // SINGLE ROLL PRINTING STYLE SETUP
+            dynamicStyles = `
+                @media print {
+                    @page {
+                        size: ${labelWidthMM}mm ${labelHeightMM}mm;
+                        margin: 0;
+                    }
+                    #print-output-container {
+                        width: ${labelWidthMM}mm;
+                        height: auto;
+                        display: block !important;
+                    }
+                    .print-label {
+                        width: ${labelWidthMM}mm;
+                        height: ${labelHeightMM}mm;
+                        padding: ${state.padding}px;
+                        border: none !important;
+                        box-sizing: border-box;
+                        page-break-after: always;
+                        break-after: page;
+                    }
+                    .print-label:last-child {
+                        page-break-after: auto;
+                        break-after: auto;
+                    }
+                }
+            `;
+            
+            expandedItems.forEach(item => {
+                const labelDiv = createPrintLabelMarkup(item, item.printUid);
+                elements.printOutputContainer.appendChild(labelDiv);
+            });
+            
+        } else {
+            // MULTI-LABEL GRID SHEET STYLE SETUP (A4 template bounds)
+            const sheetWidthMM = 210;
+            const sheetHeightMM = 297;
+            
+            const labelsPerPage = state.gridCols * state.gridRows;
+            const totalPages = Math.ceil(expandedItems.length / labelsPerPage);
+
+            dynamicStyles = `
+                @media print {
+                    @page {
+                        size: A4 portrait;
+                        margin: 0;
+                    }
+                    #print-output-container {
+                        width: ${sheetWidthMM}mm;
+                        height: auto;
+                        display: block !important;
+                        padding: 0 !important;
+                        margin: 0 !important;
+                    }
+                    .print-sheet {
+                        width: ${sheetWidthMM}mm;
+                        height: ${sheetHeightMM}mm;
+                        padding-top: ${state.gridMarginTop}mm;
+                        padding-left: ${state.gridMarginLeft}mm;
+                        display: grid !important;
+                        grid-template-columns: repeat(${state.gridCols}, ${labelWidthMM}mm);
+                        grid-template-rows: repeat(${state.gridRows}, ${labelHeightMM}mm);
+                        column-gap: ${state.gridGapX}mm;
+                        row-gap: ${state.gridGapY}mm;
+                        box-sizing: border-box;
+                        page-break-after: always;
+                    }
+                    .print-label-cell {
+                        width: ${labelWidthMM}mm;
+                        height: ${labelHeightMM}mm;
+                        padding: ${state.padding}px;
+                        box-sizing: border-box;
+                    }
+                }
+            `;
+
+            let itemIndex = 0;
+            for (let page = 0; page < totalPages; page++) {
+                const sheetDiv = document.createElement("div");
+                sheetDiv.className = "print-sheet";
+                
+                for (let cell = 0; cell < labelsPerPage; cell++) {
+                    const cellDiv = document.createElement("div");
+                    cellDiv.className = "print-label-cell";
+                    
+                    if (state.gridShowCutLines) {
+                        cellDiv.classList.add("grid-cut-borders");
+                    }
+                    
+                    if (itemIndex < expandedItems.length) {
+                        const item = expandedItems[itemIndex];
+                        populateLabelCell(cellDiv, item, item.printUid);
                         itemIndex++;
                     } else {
                         cellDiv.style.opacity = "0";
@@ -3527,8 +3737,8 @@ document.addEventListener("DOMContentLoaded", () => {
             const isQR = state.symbology.startsWith("QR_");
             
             if (isQR) {
-                const qrPromises = printItems.map(item => {
-                    const imgId = `#print-barcode-${item.id}`;
+                const qrPromises = expandedItems.map(item => {
+                    const imgId = `#print-barcode-${item.printUid}`;
                     return QRCode.toDataURL(item.barcode, {
                         width: state.qrSize * 2,
                         margin: 0,
@@ -3552,8 +3762,8 @@ document.addEventListener("DOMContentLoaded", () => {
                     }, 50);
                 });
             } else {
-                printItems.forEach(item => {
-                    const svgId = `#print-barcode-${item.id}`;
+                expandedItems.forEach(item => {
+                    const svgId = `#print-barcode-${item.printUid}`;
                     try {
                         JsBarcode(svgId, item.barcode, {
                             format: state.symbology,
@@ -3575,18 +3785,19 @@ document.addEventListener("DOMContentLoaded", () => {
         }, 150);
     }
 
-    function createPrintLabelMarkup(item) {
+    function createPrintLabelMarkup(item, uid = null) {
         const div = document.createElement("div");
         div.className = "print-label";
         div.style.backgroundColor = "#ffffff";
         div.style.color = "#000000";
         
-        populateLabelCell(div, item);
+        populateLabelCell(div, item, uid);
         return div;
     }
 
-    function populateLabelCell(el, item) {
+    function populateLabelCell(el, item, uid = null) {
         el.style.position = "relative";
+        const barcodeId = uid || item.printUid || item.id;
 
         // Position the Barcode Container absolutely
         const bWrap = document.createElement("div");
@@ -3608,14 +3819,14 @@ document.addEventListener("DOMContentLoaded", () => {
         
         if (isQR) {
             const img = document.createElement("img");
-            img.id = `print-barcode-${item.id}`;
+            img.id = `print-barcode-${barcodeId}`;
             img.style.width = "100%";
             img.style.height = "100%";
             img.style.objectFit = "contain";
             bWrap.appendChild(img);
         } else {
             const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-            svg.id = `print-barcode-${item.id}`;
+            svg.id = `print-barcode-${barcodeId}`;
             bWrap.appendChild(svg);
         }
         
@@ -3764,8 +3975,10 @@ document.addEventListener("DOMContentLoaded", () => {
         elements.cardBg.value = state.labelBg;
         elements.cardBgHex.textContent = state.labelBg;
         elements.cardBorderShow.value = state.borderStyle;
+        updatePresetUIFromDimensions();
 
         elements.printMode.value = state.printMode;
+        updatePrintStickersCountDisplay();
         elements.gridCols.value = state.gridCols;
         elements.gridRows.value = state.gridRows;
         elements.gridGapX.value = state.gridGapX;
@@ -3915,6 +4128,157 @@ document.addEventListener("DOMContentLoaded", () => {
         elements.gridMarginTop.value = state.gridMarginTop;
         elements.gridMarginLeft.value = state.gridMarginLeft;
     }
+
+    function detectMatchingPreset(w, h, unit) {
+        w = parseFloat(w);
+        h = parseFloat(h);
+        if (unit === "mm") {
+            if (Math.abs(w - 70) < 0.2 && Math.abs(h - 30) < 0.2) return "70x30";
+            if (Math.abs(w - 50) < 0.2 && Math.abs(h - 25) < 0.2) return "50x25";
+            if (Math.abs(w - 100) < 0.2 && Math.abs(h - 50) < 0.2) return "100x50";
+            if (Math.abs(w - 100) < 0.2 && Math.abs(h - 150) < 0.2) return "100x150";
+        } else if (unit === "in") {
+            if (Math.abs(w - 1.5) < 0.05 && Math.abs(h - 1.0) < 0.05) return "1.5x1";
+            if (Math.abs(w - 3.0) < 0.05 && Math.abs(h - 2.0) < 0.05) return "3x2";
+        }
+        return "custom";
+    }
+
+    function updatePresetUIFromDimensions() {
+        const matched = detectMatchingPreset(state.width, state.height, state.unit);
+        state.preset = matched;
+        if (elements.labelPreset) {
+            elements.labelPreset.value = matched;
+        }
+    }
+
+    function showToast(message, type = "success") {
+        let toast = document.getElementById("scanforge-toast-notification");
+        if (!toast) {
+            toast = document.createElement("div");
+            toast.id = "scanforge-toast-notification";
+            toast.className = "scanforge-toast";
+            document.body.appendChild(toast);
+        }
+        toast.className = `scanforge-toast toast-${type}`;
+        const icon = type === "success" ? "✓" : (type === "error" ? "✕" : "ℹ");
+        toast.innerHTML = `<span style="font-size: 1.1rem; font-weight: 700;">${icon}</span> <span>${message}</span>`;
+        toast.classList.add("show");
+        clearTimeout(window.scanforgeToastTimer);
+        window.scanforgeToastTimer = setTimeout(() => {
+            toast.classList.remove("show");
+        }, 3200);
+    }
+
+    let autoSaveTimer = null;
+    function autoSaveActiveDesign() {
+        clearTimeout(autoSaveTimer);
+        autoSaveTimer = setTimeout(() => {
+            try {
+                const pkg = serializeCurrentDesign();
+                localStorage.setItem("scanforge_active_design", JSON.stringify(pkg));
+            } catch (err) {
+                console.warn("ScanForge: Auto-save failed:", err);
+            }
+        }, 300);
+    }
+
+    function serializeCurrentDesign() {
+        return {
+            format: "ScanForgeDesign",
+            version: "1.2",
+            layout: {
+                unit: state.unit,
+                preset: state.preset || detectMatchingPreset(state.width, state.height, state.unit),
+                width: state.width,
+                height: state.height,
+                padding: state.padding,
+                radius: state.radius,
+                labelBg: state.labelBg,
+                borderStyle: state.borderStyle
+            },
+            barcode: {
+                symbology: state.symbology,
+                codeCategory: state.codeCategory,
+                barWidth: state.barWidth,
+                barHeight: state.barHeight,
+                qrSize: state.qrSize,
+                showText: state.showText,
+                textSize: state.textSize,
+                barcodeColor: state.barcodeColor,
+                barcodeBg: state.barcodeBg,
+                barcodeX: state.barcodeX,
+                barcodeY: state.barcodeY,
+                barcodeWidth: state.barcodeWidth,
+                barcodeValue: state.barcodeValue
+            },
+            textFields: state.textFields,
+            printing: {
+                printMode: state.printMode,
+                singlePrintQty: state.singlePrintQty || 1,
+                gridCols: state.gridCols,
+                gridRows: state.gridRows,
+                gridGapX: state.gridGapX,
+                gridGapY: state.gridGapY,
+                gridMarginTop: state.gridMarginTop,
+                gridMarginLeft: state.gridMarginLeft,
+                gridShowCutLines: state.gridShowCutLines
+            },
+            batchItems: state.batchItems,
+            imageFields: state.imageFields
+        };
+    }
+
+    function saveDesignWithFeedback() {
+        try {
+            const pkg = serializeCurrentDesign();
+            localStorage.setItem("scanforge_active_design", JSON.stringify(pkg));
+            exportDesignPackage();
+            showToast("Design saved locally & package downloaded! (Ctrl+S)", "success");
+        } catch (err) {
+            console.error("Save design error:", err);
+            showToast("Failed to save design: " + err.message, "error");
+        }
+    }
+
+    function updatePrintStickersCountDisplay() {
+        // 1. Single Print Stickers Count
+        const singleQty = Math.max(1, parseInt(elements.singlePrintQty ? elements.singlePrintQty.value : 1) || 1);
+        state.singlePrintQty = singleQty;
+        if (elements.singlePrintQty && parseInt(elements.singlePrintQty.value) !== singleQty) {
+            elements.singlePrintQty.value = singleQty;
+        }
+        if (elements.btnPrintSingleText) {
+            elements.btnPrintSingleText.textContent = singleQty === 1 ? "Print 1 Sticker" : `Print ${singleQty} Stickers`;
+        }
+
+        // 2. Batch Print Stickers Count
+        const checkedItems = state.batchItems.filter(i => i.checked);
+        const totalBatchStickers = checkedItems.reduce((sum, item) => sum + (Math.max(1, parseInt(item.qty) || 1)), 0);
+        
+        if (elements.batchStickersCount) {
+            elements.batchStickersCount.textContent = totalBatchStickers;
+        }
+        if (elements.btnPrintBatchText) {
+            elements.btnPrintBatchText.textContent = totalBatchStickers === 1 ? "Print Batch (1 Sticker)" : `Print Batch (${totalBatchStickers} Stickers)`;
+        }
+
+        // 3. Tab Printing live summary
+        if (elements.printTabStickersCount && elements.printTabModeInfo) {
+            const isBatch = state.workspaceMode === "batch";
+            const currentQty = isBatch ? totalBatchStickers : singleQty;
+            elements.printTabStickersCount.textContent = currentQty === 1 ? "1 Sticker" : `${currentQty} Stickers`;
+            
+            if (state.printMode === "roll") {
+                elements.printTabModeInfo.textContent = currentQty === 1 ? "Roll (1 sticker)" : `Roll (${currentQty} stickers)`;
+            } else {
+                const perPage = (state.gridCols * state.gridRows) || 1;
+                const sheets = Math.ceil(currentQty / perPage);
+                elements.printTabModeInfo.textContent = `${sheets} Sheet${sheets === 1 ? '' : 's'} (${perPage}/sheet)`;
+            }
+        }
+    }
+
 
     function renderAnalyticsTab() {
         if (!elements.dynamicLinksList) return;

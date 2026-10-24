@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
 const path = require('path');
 const http = require('http');
 const url = require('url');
@@ -20,7 +20,7 @@ if (!gotTheLock) {
             mainWindow.focus();
             
             // Find file argument in second-instance arguments list
-            const filePath = argv.find(arg => arg.endsWith('.sfd'));
+            const filePath = argv.find(arg => typeof arg === 'string' && arg.toLowerCase().endsWith('.sfd'));
             if (filePath) {
                 loadFileFromPath(filePath);
             }
@@ -33,7 +33,7 @@ function loadFileFromPath(filePath) {
     try {
         if (fs.existsSync(filePath)) {
             const content = fs.readFileSync(filePath, 'utf8');
-            mainWindow.webContents.send('load-sfd-file', content);
+            mainWindow.webContents.send('load-sfd-file', { content, filePath });
         }
     } catch (err) {
         console.error("Failed to read file:", err);
@@ -70,7 +70,7 @@ function createWindow() {
 
     // Check startup argv once page finished loading
     win.webContents.on('did-finish-load', () => {
-        const filePath = process.argv.find(arg => arg.endsWith('.sfd'));
+        const filePath = process.argv.find(arg => typeof arg === 'string' && arg.toLowerCase().endsWith('.sfd'));
         if (filePath) {
             loadFileFromPath(filePath);
         }
@@ -86,22 +86,113 @@ ipcMain.handle('get-printers', async (event) => {
     return await event.sender.getPrintersAsync();
 });
 
-ipcMain.on('print-silent', (event, options) => {
-    event.sender.print({
-        silent: true,
-        deviceName: options.printerName,
-        margins: { marginType: 'none' },
-        pageSize: {
-            width: options.widthMicrons,
-            height: options.heightMicrons
-        }
-    }, (success, errorType) => {
+function handlePrintJob(webContents, options, callback) {
+    const printOptions = {
+        silent: options.silent !== undefined ? options.silent : true,
+        printBackground: true,
+        margins: { marginType: 'none' }
+    };
+
+    if (options.printerName && typeof options.printerName === 'string' && options.printerName.trim() !== '') {
+        printOptions.deviceName = options.printerName.trim();
+    }
+
+    if (options.widthMicrons && options.heightMicrons) {
+        printOptions.pageSize = {
+            width: Math.round(options.widthMicrons),
+            height: Math.round(options.heightMicrons)
+        };
+    }
+
+    webContents.print(printOptions, (success, errorType) => {
         if (!success) {
             console.error('Electron Silent Print Failed:', errorType);
+            if (callback) callback({ success: false, errorType });
         } else {
             console.log('Electron Silent Print Succeeded!');
+            if (callback) callback({ success: true });
         }
     });
+}
+
+ipcMain.handle('print-silent', async (event, options) => {
+    return new Promise((resolve) => {
+        handlePrintJob(event.sender, options || {}, resolve);
+    });
+});
+
+ipcMain.on('print-silent', (event, options) => {
+    handlePrintJob(event.sender, options || {});
+});
+
+// File save/open IPC operations
+ipcMain.handle('save-file', async (event, { filePath, content }) => {
+    try {
+        if (!filePath) {
+            throw new Error("No file path specified");
+        }
+        fs.writeFileSync(filePath, content, 'utf8');
+        return { success: true, filePath };
+    } catch (err) {
+        console.error("Save file error:", err);
+        return { success: false, error: err.message };
+    }
+});
+
+ipcMain.handle('save-file-as', async (event, { defaultPath, content }) => {
+    try {
+        const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+            title: 'Save ScanForge Design As',
+            defaultPath: defaultPath || 'scanforge-design.sfd',
+            filters: [
+                { name: 'ScanForge Design (*.sfd)', extensions: ['sfd'] },
+                { name: 'JSON File (*.json)', extensions: ['json'] },
+                { name: 'All Files (*.*)', extensions: ['*'] }
+            ]
+        });
+
+        if (canceled || !filePath) {
+            return { canceled: true };
+        }
+
+        fs.writeFileSync(filePath, content, 'utf8');
+        return { success: true, filePath };
+    } catch (err) {
+        console.error("Save file as error:", err);
+        return { success: false, error: err.message };
+    }
+});
+
+ipcMain.handle('open-file-dialog', async (event) => {
+    try {
+        const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+            title: 'Open ScanForge Design or Data',
+            filters: [
+                { name: 'Supported Files (*.sfd, *.json, *.csv)', extensions: ['sfd', 'json', 'csv'] },
+                { name: 'ScanForge Design (*.sfd)', extensions: ['sfd'] },
+                { name: 'CSV Spreadsheet (*.csv)', extensions: ['csv'] },
+                { name: 'All Files (*.*)', extensions: ['*'] }
+            ],
+            properties: ['openFile']
+        });
+
+        if (canceled || !filePaths || filePaths.length === 0) {
+            return { canceled: true };
+        }
+
+        const filePath = filePaths[0];
+        const content = fs.readFileSync(filePath, 'utf8');
+        return { success: true, filePath, content };
+    } catch (err) {
+        console.error("Open file dialog error:", err);
+        return { success: false, error: err.message };
+    }
+});
+
+ipcMain.on('set-window-title', (event, title) => {
+    if (mainWindow && typeof title === 'string') {
+        mainWindow.setTitle(title);
+    }
 });
 
 // Start local server to capture redirect callback

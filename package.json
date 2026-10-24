@@ -1,12 +1,18 @@
 {
   "name": "barcode-designer",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "ScanForge - Free Premium Custom Barcode & QR Designer",
   "main": "main.js",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/numanmalik999/barcode-designer.git"
+  },
   "scripts": {
     "start": "electron .",
     "ship": "node update-version.js && node package-app.js",
-    "dist": "node update-version.js && electron-builder --win"
+    "dist": "node update-version.js && electron-builder --win",
+    "ship:publish": "node update-version.js && electron-builder --win -p always",
+    "publish": "npm run ship:publish"
   },
   "devDependencies": {
     "electron": "^31.0.0",
@@ -48,6 +54,14 @@
       "auth.html",
       "icon.png",
       "icon.ico"
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "numanmalik999",
+        "repo": "barcode-designer",
+        "releaseType": "release"
+      }
     ]
   }
 }

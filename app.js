@@ -272,6 +272,7 @@ document.addEventListener("DOMContentLoaded", () => {
         barHeight: 50,
         qrSize: 100,
         showText: true, // Display barcode number text under bars
+        textBold: false, // Display barcode number text in bold font
         textSize: 14,
         barcodeColor: "#000000",
         barcodeBg: "#ffffff",
@@ -334,7 +335,8 @@ document.addEventListener("DOMContentLoaded", () => {
         // User authentication state
         isAuthenticated: false,
         userProfile: null,
-        imageFields: []
+        imageFields: [],
+        currentFilePath: null
     };
 
     // DOM Elements
@@ -353,6 +355,8 @@ document.addEventListener("DOMContentLoaded", () => {
         barcodeBarWidth: document.getElementById("barcode-bar-width"),
         barcodeBarHeight: document.getElementById("barcode-bar-height"),
         barcodeShowNumber: document.getElementById("barcode-show-number"),
+        barcodeTextBold: document.getElementById("barcode-text-bold"),
+        barcodeTextBoldSync: document.getElementById("barcode-text-bold-sync"),
         barcodeTextSize: document.getElementById("barcode-text-size"),
         barcodeColor: document.getElementById("barcode-color"),
         barcodeColorHex: document.getElementById("barcode-color-hex"),
@@ -445,6 +449,7 @@ document.addEventListener("DOMContentLoaded", () => {
         btnQtyPlus: document.getElementById("btn-qty-plus"),
         btnPrintSingleText: document.getElementById("btn-print-single-text"),
         headerBtnSave: document.getElementById("header-btn-save"),
+        headerBtnSaveAs: document.getElementById("header-btn-save-as"),
         batchStickersCount: document.getElementById("batch-stickers-count"),
         btnPrintBatchText: document.getElementById("btn-print-batch-text"),
         printTabStickersCount: document.getElementById("print-tab-stickers-count"),
@@ -641,11 +646,19 @@ document.addEventListener("DOMContentLoaded", () => {
             window.electronAPI.onDesktopLoginSuccess((userProfile) => {
                 authenticateGoogleAccount(userProfile.name, userProfile.email, userProfile.initials);
             });
-            window.electronAPI.onLoadSfdFile((fileContent) => {
+            window.electronAPI.onLoadSfdFile((data) => {
                 try {
+                    let fileContent = typeof data === "object" && data.content ? data.content : data;
+                    let filePath = typeof data === "object" && data.filePath ? data.filePath : null;
+
                     const parsed = JSON.parse(fileContent);
                     if (parsed.format === "ScanForgeDesign") {
-                        importDesignPackage(parsed);
+                        importDesignPackage(parsed, false);
+                        if (filePath) {
+                            setCurrentFilePath(filePath);
+                            const name = filePath.split(/[/\\]/).pop();
+                            showToast(`Opened: ${name}`, "info");
+                        }
                     }
                 } catch (e) {
                     console.error("Failed to parse loaded file content:", e);
@@ -747,6 +760,27 @@ document.addEventListener("DOMContentLoaded", () => {
             state.showText = e.target.checked;
             renderActivePreview();
         });
+
+        // Bind Barcode Number Bold checkbox
+        function handleBarcodeBoldToggle(checked) {
+            state.textBold = !!checked;
+            if (elements.barcodeTextBold) elements.barcodeTextBold.checked = state.textBold;
+            if (elements.barcodeTextBoldSync) elements.barcodeTextBoldSync.checked = state.textBold;
+            renderActivePreview();
+            autoSaveActiveDesign();
+        }
+
+        if (elements.barcodeTextBold) {
+            elements.barcodeTextBold.addEventListener("change", (e) => {
+                handleBarcodeBoldToggle(e.target.checked);
+            });
+        }
+
+        if (elements.barcodeTextBoldSync) {
+            elements.barcodeTextBoldSync.addEventListener("change", (e) => {
+                handleBarcodeBoldToggle(e.target.checked);
+            });
+        }
 
         // Helper to add custom fields dynamically
         function addCustomField(position) {
@@ -1091,6 +1125,13 @@ document.addEventListener("DOMContentLoaded", () => {
             });
         }
 
+        // Header Save As Button
+        if (elements.headerBtnSaveAs) {
+            elements.headerBtnSaveAs.addEventListener("click", () => {
+                saveDesignAsWithFeedback();
+            });
+        }
+
         // Printer inputs
         elements.printMode.addEventListener("change", (e) => {
             state.printMode = e.target.value;
@@ -1239,7 +1280,7 @@ document.addEventListener("DOMContentLoaded", () => {
         // Unified Importer triggers
         if (elements.btnCsvTrigger) {
             elements.btnCsvTrigger.addEventListener("click", () => {
-                elements.csvFileInput.click();
+                openDesignOrData();
             });
         }
 
@@ -1869,10 +1910,21 @@ document.addEventListener("DOMContentLoaded", () => {
 
         // Keyboard Shortcuts & Arrow Keys Shifting nudge
         window.addEventListener("keydown", (e) => {
-            // Save Design Shortcut (Ctrl+S / Cmd+S)
+            // Save Design Shortcut (Ctrl+S / Cmd+S) and Save As (Ctrl+Shift+S / Cmd+Shift+S)
             if ((e.ctrlKey || e.metaKey) && (e.key === "s" || e.key === "S")) {
                 e.preventDefault();
-                saveDesignWithFeedback();
+                if (e.shiftKey) {
+                    saveDesignAsWithFeedback();
+                } else {
+                    saveDesignWithFeedback();
+                }
+                return;
+            }
+
+            // Open Design Shortcut (Ctrl+O / Cmd+O)
+            if ((e.ctrlKey || e.metaKey) && (e.key === "o" || e.key === "O")) {
+                e.preventDefault();
+                openDesignOrData();
                 return;
             }
 
@@ -2595,6 +2647,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         width: state.barWidth,
                         height: state.barHeight,
                         displayValue: state.showText,
+                        fontOptions: state.textBold ? "bold" : "",
                         fontSize: state.textSize,
                         font: "monospace",
                         lineColor: state.barcodeColor,
@@ -3047,7 +3100,9 @@ document.addEventListener("DOMContentLoaded", () => {
         state.barHeight = 50;
         state.qrSize = 100;
         state.showText = true;
+        state.textBold = false;
         state.textSize = 14;
+        setCurrentFilePath(null);
         state.barcodeColor = "#000000";
         state.barcodeBg = "#ffffff";
         state.barcodeX = 10;
@@ -3104,6 +3159,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function handleImportFile(file) {
         const name = file.name.toLowerCase();
+        let filePath = null;
+        if (window.electronAPI && window.electronAPI.getPathForFile) {
+            filePath = window.electronAPI.getPathForFile(file);
+        } else if (file.path) {
+            filePath = file.path;
+        }
+
         const reader = new FileReader();
         
         if (name.endsWith(".json") || name.endsWith(".sf") || name.endsWith(".sfd")) {
@@ -3113,6 +3175,11 @@ document.addEventListener("DOMContentLoaded", () => {
                     const parsed = JSON.parse(text);
                     if (parsed.format === "ScanForgeDesign") {
                         importDesignPackage(parsed, true);
+                        if (filePath) {
+                            setCurrentFilePath(filePath);
+                            const displayName = filePath.split(/[/\\]/).pop();
+                            showToast(`Opened: ${displayName}`, "info");
+                        }
                     } else {
                         alert("Invalid design package format.");
                     }
@@ -3154,6 +3221,7 @@ document.addEventListener("DOMContentLoaded", () => {
         state.barHeight = pkg.barcode.barHeight !== undefined ? pkg.barcode.barHeight : 50;
         state.qrSize = pkg.barcode.qrSize !== undefined ? pkg.barcode.qrSize : 100;
         state.showText = pkg.barcode.showText !== undefined ? pkg.barcode.showText : true;
+        state.textBold = pkg.barcode.textBold !== undefined ? !!pkg.barcode.textBold : false;
         state.textSize = pkg.barcode.textSize !== undefined ? pkg.barcode.textSize : 14;
         state.barcodeColor = pkg.barcode.barcodeColor || "#000000";
         state.barcodeBg = pkg.barcode.barcodeBg || "#ffffff";
@@ -3383,24 +3451,46 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    function executePrint() {
+    async function executePrint() {
         const select = document.getElementById('system-printers');
         const selectedPrinter = select ? select.value : '';
         
-        if (window.electronAPI && selectedPrinter) {
+        if (window.electronAPI) {
             // Convert dimensions to microns for Electron page size matching
-            let scaleToMicrons = 1000; // default for mm
-            if (state.unit === "in") scaleToMicrons = 25400;
-            if (state.unit === "px") scaleToMicrons = 264.58; // 1px = 264.58 microns
+            // 1mm = 1000 microns, 1 inch = 25400 microns
+            let widthMicrons;
+            let heightMicrons;
 
-            const widthMicrons = Math.round(state.width * scaleToMicrons);
-            const heightMicrons = Math.round(state.height * scaleToMicrons);
+            if (state.printMode === "grid") {
+                // Multi-label Grid Sheet format (A4 template bounds: 210mm x 297mm)
+                widthMicrons = 210000;
+                heightMicrons = 297000;
+            } else {
+                let wMM = state.unit === "in" ? state.width * 25.4 : (state.unit === "px" ? state.width / PX_PER_MM : state.width);
+                let hMM = state.unit === "in" ? state.height * 25.4 : (state.unit === "px" ? state.height / PX_PER_MM : state.height);
+                widthMicrons = Math.round(wMM * 1000);
+                heightMicrons = Math.round(hMM * 1000);
+            }
 
-            window.electronAPI.printSilent({
-                printerName: selectedPrinter,
-                widthMicrons: widthMicrons,
-                heightMicrons: heightMicrons
-            });
+            try {
+                const result = await window.electronAPI.printSilent({
+                    printerName: selectedPrinter || '',
+                    widthMicrons: widthMicrons,
+                    heightMicrons: heightMicrons,
+                    silent: true
+                });
+
+                if (result && result.success === false) {
+                    showToast("Print failed: " + (result.errorType || "Printer error"), "error");
+                } else {
+                    const widthMM = (widthMicrons / 1000).toFixed(1);
+                    const heightMM = (heightMicrons / 1000).toFixed(1);
+                    showToast(`Print sent (${widthMM}mm x ${heightMM}mm)`, "success");
+                }
+            } catch (err) {
+                console.error("Print error:", err);
+                showToast("Print error: " + err.message, "error");
+            }
         } else {
             window.print();
         }
@@ -3417,8 +3507,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const oldStyle = document.getElementById("dynamic-print-styles");
         if (oldStyle) oldStyle.remove();
 
-        const labelWidthMM = state.unit === "in" ? state.width * 25.4 : state.width;
-        const labelHeightMM = state.unit === "in" ? state.height * 25.4 : state.height;
+        const labelWidthMM = state.unit === "in" ? state.width * 25.4 : (state.unit === "px" ? state.width / PX_PER_MM : state.width);
+        const labelHeightMM = state.unit === "in" ? state.height * 25.4 : (state.unit === "px" ? state.height / PX_PER_MM : state.height);
 
         const qty = Math.max(1, parseInt(state.singlePrintQty || (elements.singlePrintQty ? elements.singlePrintQty.value : 1)) || 1);
 
@@ -3450,19 +3540,27 @@ document.addEventListener("DOMContentLoaded", () => {
                         size: ${labelWidthMM}mm ${labelHeightMM}mm;
                         margin: 0;
                     }
+                    html, body {
+                        margin: 0 !important;
+                        padding: 0 !important;
+                        width: ${labelWidthMM}mm !important;
+                    }
                     #print-output-container {
-                        width: ${labelWidthMM}mm;
+                        width: ${labelWidthMM}mm !important;
+                        margin: 0 !important;
+                        padding: 0 !important;
                         height: auto;
                         display: block !important;
                     }
                     .print-label {
-                        width: ${labelWidthMM}mm;
-                        height: ${labelHeightMM}mm;
+                        width: ${labelWidthMM}mm !important;
+                        height: ${labelHeightMM}mm !important;
                         padding: ${state.padding}px;
                         border: none !important;
-                        box-sizing: border-box;
+                        box-sizing: border-box !important;
                         page-break-after: always;
                         break-after: page;
+                        margin: 0 !important;
                     }
                     .print-label:last-child {
                         page-break-after: auto;
@@ -3575,6 +3673,7 @@ document.addEventListener("DOMContentLoaded", () => {
                             width: state.barWidth,
                             height: state.barHeight,
                             displayValue: state.showText,
+                            fontOptions: state.textBold ? "bold" : "",
                             fontSize: state.textSize,
                             font: "monospace",
                             lineColor: state.barcodeColor,
@@ -3607,8 +3706,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const oldStyle = document.getElementById("dynamic-print-styles");
         if (oldStyle) oldStyle.remove();
 
-        const labelWidthMM = state.unit === "in" ? state.width * 25.4 : state.width;
-        const labelHeightMM = state.unit === "in" ? state.height * 25.4 : state.height;
+        const labelWidthMM = state.unit === "in" ? state.width * 25.4 : (state.unit === "px" ? state.width / PX_PER_MM : state.width);
+        const labelHeightMM = state.unit === "in" ? state.height * 25.4 : (state.unit === "px" ? state.height / PX_PER_MM : state.height);
 
         const printStyleEl = document.createElement("style");
         printStyleEl.id = "dynamic-print-styles";
@@ -3635,19 +3734,27 @@ document.addEventListener("DOMContentLoaded", () => {
                         size: ${labelWidthMM}mm ${labelHeightMM}mm;
                         margin: 0;
                     }
+                    html, body {
+                        margin: 0 !important;
+                        padding: 0 !important;
+                        width: ${labelWidthMM}mm !important;
+                    }
                     #print-output-container {
-                        width: ${labelWidthMM}mm;
+                        width: ${labelWidthMM}mm !important;
+                        margin: 0 !important;
+                        padding: 0 !important;
                         height: auto;
                         display: block !important;
                     }
                     .print-label {
-                        width: ${labelWidthMM}mm;
-                        height: ${labelHeightMM}mm;
+                        width: ${labelWidthMM}mm !important;
+                        height: ${labelHeightMM}mm !important;
                         padding: ${state.padding}px;
                         border: none !important;
-                        box-sizing: border-box;
+                        box-sizing: border-box !important;
                         page-break-after: always;
                         break-after: page;
+                        margin: 0 !important;
                     }
                     .print-label:last-child {
                         page-break-after: auto;
@@ -3770,6 +3877,7 @@ document.addEventListener("DOMContentLoaded", () => {
                             width: state.barWidth,
                             height: state.barHeight,
                             displayValue: state.showText,
+                            fontOptions: state.textBold ? "bold" : "",
                             fontSize: state.textSize,
                             font: "monospace",
                             lineColor: state.barcodeColor,
@@ -3957,6 +4065,8 @@ document.addEventListener("DOMContentLoaded", () => {
             elements.qrcodeSize.value = state.qrSize;
         }
         elements.barcodeShowNumber.checked = state.showText;
+        if (elements.barcodeTextBold) elements.barcodeTextBold.checked = !!state.textBold;
+        if (elements.barcodeTextBoldSync) elements.barcodeTextBoldSync.checked = !!state.textBold;
         elements.barcodeTextSize.value = state.textSize;
         elements.barcodeColor.value = state.barcodeColor;
         elements.barcodeColorHex.textContent = state.barcodeColor;
@@ -4204,6 +4314,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 barHeight: state.barHeight,
                 qrSize: state.qrSize,
                 showText: state.showText,
+                textBold: !!state.textBold,
                 textSize: state.textSize,
                 barcodeColor: state.barcodeColor,
                 barcodeBg: state.barcodeBg,
@@ -4229,15 +4340,133 @@ document.addEventListener("DOMContentLoaded", () => {
         };
     }
 
-    function saveDesignWithFeedback() {
+    function updateAppTitle() {
+        const baseTitle = "ScanForge - Free Premium Custom Barcode & QR Designer";
+        if (state.currentFilePath) {
+            const fileName = state.currentFilePath.split(/[/\\]/).pop();
+            const title = `${fileName} - ScanForge`;
+            document.title = title;
+            if (window.electronAPI && window.electronAPI.setWindowTitle) {
+                window.electronAPI.setWindowTitle(title);
+            }
+        } else {
+            document.title = baseTitle;
+            if (window.electronAPI && window.electronAPI.setWindowTitle) {
+                window.electronAPI.setWindowTitle(baseTitle);
+            }
+        }
+    }
+
+    function setCurrentFilePath(filePath) {
+        state.currentFilePath = filePath;
+        updateAppTitle();
+    }
+
+    async function saveDesignWithFeedback() {
         try {
             const pkg = serializeCurrentDesign();
             localStorage.setItem("scanforge_active_design", JSON.stringify(pkg));
+
+            if (window.electronAPI) {
+                if (state.currentFilePath) {
+                    const result = await window.electronAPI.saveFile({
+                        filePath: state.currentFilePath,
+                        content: JSON.stringify(pkg, null, 2)
+                    });
+
+                    if (result && result.success) {
+                        const fileName = state.currentFilePath.split(/[/\\]/).pop();
+                        showToast(`Design saved to ${fileName}! (Ctrl+S)`, "success");
+                        return;
+                    } else {
+                        throw new Error(result ? result.error : "Failed to write file");
+                    }
+                } else {
+                    await saveDesignAsWithFeedback();
+                    return;
+                }
+            }
+
             exportDesignPackage();
             showToast("Design saved locally & package downloaded! (Ctrl+S)", "success");
         } catch (err) {
             console.error("Save design error:", err);
             showToast("Failed to save design: " + err.message, "error");
+        }
+    }
+
+    async function saveDesignAsWithFeedback() {
+        try {
+            const pkg = serializeCurrentDesign();
+            localStorage.setItem("scanforge_active_design", JSON.stringify(pkg));
+
+            if (window.electronAPI) {
+                const defaultPath = state.currentFilePath 
+                    ? state.currentFilePath 
+                    : `scanforge-design-${Date.now()}.sfd`;
+
+                const result = await window.electronAPI.saveFileAs({
+                    defaultPath: defaultPath,
+                    content: JSON.stringify(pkg, null, 2)
+                });
+
+                if (result && result.canceled) {
+                    return;
+                }
+
+                if (result && result.success && result.filePath) {
+                    setCurrentFilePath(result.filePath);
+                    const fileName = result.filePath.split(/[/\\]/).pop();
+                    showToast(`Design saved as ${fileName}!`, "success");
+                    return;
+                } else {
+                    throw new Error(result ? result.error : "Failed to save file as");
+                }
+            }
+
+            exportDesignPackage();
+            showToast("Design saved as new package!", "success");
+        } catch (err) {
+            console.error("Save As error:", err);
+            showToast("Failed to save design: " + err.message, "error");
+        }
+    }
+
+    async function openDesignOrData() {
+        if (window.electronAPI && window.electronAPI.openFileDialog) {
+            try {
+                const result = await window.electronAPI.openFileDialog();
+                if (result && !result.canceled && result.filePath && result.content) {
+                    const lower = result.filePath.toLowerCase();
+                    if (lower.endsWith('.sfd') || lower.endsWith('.json') || lower.endsWith('.sf')) {
+                        try {
+                            const parsed = JSON.parse(result.content);
+                            if (parsed.format === "ScanForgeDesign") {
+                                importDesignPackage(parsed, true);
+                                setCurrentFilePath(result.filePath);
+                                const displayName = result.filePath.split(/[/\\]/).pop();
+                                showToast(`Opened: ${displayName}`, "info");
+                                return;
+                            } else {
+                                alert("Invalid design package format.");
+                                return;
+                            }
+                        } catch (err) {
+                            alert("Error parsing design package: " + err.message);
+                            return;
+                        }
+                    } else if (lower.endsWith('.csv')) {
+                        parseCSVText(result.content);
+                        return;
+                    }
+                }
+                return;
+            } catch (err) {
+                console.warn("Electron native open failed, falling back to input:", err);
+            }
+        }
+        if (elements.csvFileInput) {
+            elements.csvFileInput.click();
         }
     }
 

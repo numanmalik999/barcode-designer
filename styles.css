@@ -1280,6 +1280,8 @@ html[data-theme="light"] .drag-drop-zone {
         background-color: #ffffff !important;
         color: #000000 !important;
         overflow: visible !important;
+        margin: 0 !important;
+        padding: 0 !important;
         height: auto !important;
         width: auto !important;
     }
@@ -1297,6 +1299,13 @@ html[data-theme="light"] .drag-drop-zone {
     /* Show output container */
     .print-only {
         display: block !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    #print-output-container {
+        margin: 0 !important;
+        padding: 0 !important;
     }
 
     /* Output Grid and Sheet Styles */

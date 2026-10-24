@@ -78,7 +78,7 @@
                         <rect x="20" y="4" width="2" height="16" fill="currentColor" />
                     </svg>
                 </div>
-                <h1>ScanForge <span class="badge">v1.8.0</span></h1>
+                <h1>ScanForge <span class="badge">v1.9.0</span></h1>
             </div>
 
             <!-- Modular Workspace Mode selector -->
@@ -100,7 +100,7 @@
 
             <div class="header-actions">
                 <!-- Save Design Button (Ctrl+S) -->
-                <button id="header-btn-save" class="btn btn-primary" title="Save Design Locally & Download .sfd (Ctrl+S)"
+                <button id="header-btn-save" class="btn btn-primary" title="Save Design to File (Ctrl+S)"
                     style="font-size: 0.85rem; padding: 6px 12px; height: 36px; gap: 6px;">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                         style="vertical-align: middle;">
@@ -110,6 +110,20 @@
                     </svg>
                     <span>Save</span>
                     <span style="font-size: 0.68rem; opacity: 0.85; background: rgba(255,255,255,0.22); padding: 1px 5px; border-radius: 4px; font-weight: 600;">Ctrl+S</span>
+                </button>
+
+                <!-- Save As Design Button (Ctrl+Shift+S) -->
+                <button id="header-btn-save-as" class="btn btn-secondary" title="Save Design As New File (Ctrl+Shift+S)"
+                    style="font-size: 0.85rem; padding: 6px 12px; height: 36px; gap: 6px;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        style="vertical-align: middle;">
+                        <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                        <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                        <polyline points="7 3 7 8 15 8"></polyline>
+                        <line x1="12" y1="11" x2="12" y2="17"></line>
+                        <line x1="9" y1="14" x2="15" y2="14"></line>
+                    </svg>
+                    <span>Save As</span>
                 </button>
 
                 <!-- New Design Button -->
@@ -346,11 +360,18 @@
                                     placeholder="Enter barcode data">
                             </div>
                             <div class="form-row" style="margin-top: 10px;">
-                                <div class="form-field" style="grid-column: span 2;">
+                                <div class="form-field">
                                     <label class="checkbox-container">
                                         <input type="checkbox" id="barcode-show-number" checked>
                                         <span class="checkmark"></span>
-                                        Display Barcode Number (Hide/Show)
+                                        Display Number
+                                    </label>
+                                </div>
+                                <div class="form-field" id="barcode-bold-container">
+                                    <label class="checkbox-container" style="font-weight: 600;">
+                                        <input type="checkbox" id="barcode-text-bold">
+                                        <span class="checkmark"></span>
+                                        Bold Numbers
                                     </label>
                                 </div>
                             </div>
@@ -559,9 +580,16 @@
                             </div>
                         </div>
                         <div class="form-row" id="barcode-text-size-row">
-                            <div class="form-field" id="barcode-text-size-field" style="grid-column: span 2;">
+                            <div class="form-field" id="barcode-text-size-field">
                                 <label for="barcode-text-size">Value Font Size (px)</label>
                                 <input type="number" id="barcode-text-size" min="8" max="36" value="14">
+                            </div>
+                            <div class="form-field" id="barcode-bold-sync-field" style="display: flex; align-items: flex-end; padding-bottom: 8px;">
+                                <label class="checkbox-container" style="font-weight: 600;">
+                                    <input type="checkbox" id="barcode-text-bold-sync">
+                                    <span class="checkmark"></span>
+                                    Bold Numbers
+                                </label>
                             </div>
                         </div>
                         <div class="form-row">
